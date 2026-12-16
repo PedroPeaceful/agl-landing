@@ -54,15 +54,15 @@ describe('Canideos form validation', () => {
 		const result = await validatePetSubmission(form);
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
-		expect(result.errors.ownerName).toBe('This field is required.');
-		expect(result.errors.ownerEmail).toBe('This field is required.');
-		expect(result.errors.ownerPhone).toBe('This field is required.');
-		expect(result.errors.petName).toBe('This field is required.');
-		expect(result.errors.microchipNumber).toBe('This field is required.');
-		expect(result.errors.speciesId).toBe('This field is required.');
-		expect(result.errors.breedId).toBe('This field is required.');
-		expect(result.errors.validUntil).toBe('This field is required.');
-		expect(result.errors.veterinarian).toBe('This field is required.');
+		expect(result.errors.ownerName).toBe('Campo obrigatório');
+		expect(result.errors.ownerEmail).toBe('Campo obrigatório');
+		expect(result.errors.ownerPhone).toBe('Campo obrigatório');
+		expect(result.errors.petName).toBe('Campo obrigatório');
+		expect(result.errors.microchipNumber).toBe('Campo obrigatório');
+		expect(result.errors.speciesId).toBe('Campo obrigatório');
+		expect(result.errors.breedId).toBe('Campo obrigatório');
+		expect(result.errors.validUntil).toBe('Campo obrigatório');
+		expect(result.errors.veterinarian).toBe('Campo obrigatório');
 		expect(result.errors.certificate).toBe('Anexe o documento de vacinação antes de submeter.');
 		expect(result.errors.sexId).toBeUndefined();
 		expect(result.errors.dateOfBirth).toBeUndefined();
@@ -80,11 +80,11 @@ describe('Canideos form validation', () => {
 		);
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
-		expect(result.errors.ownerEmail).toBe('Enter a valid email.');
-		expect(result.errors.ownerPhone).toBe('Enter a valid phone number.');
-		expect(result.errors.dateOfBirth).toBe('Enter a valid date.');
-		expect(result.errors.weightKg).toBe('Enter a valid decimal.');
-		expect(result.errors.validUntil).toBe('Enter a valid date.');
+		expect(result.errors.ownerEmail).toBe('Email inválido');
+		expect(result.errors.ownerPhone).toBe('Telefone inválido');
+		expect(result.errors.dateOfBirth).toBe('Data inválida');
+		expect(result.errors.weightKg).toBe('Valor decimal inválido');
+		expect(result.errors.validUntil).toBe('Data inválida');
 	});
 
 	it('rejects an oversized photo with the as-is English message and keeps optional fields empty otherwise', async () => {
@@ -97,7 +97,7 @@ describe('Canideos form validation', () => {
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 		expect(result.errors.photo).toBe(
-			'The photo grande.jpg is larger than 5 MB. Please choose a smaller file.'
+			'A fotografia grande.jpg é maior que 5 MB. Escolha um ficheiro mais pequeno.'
 		);
 	});
 

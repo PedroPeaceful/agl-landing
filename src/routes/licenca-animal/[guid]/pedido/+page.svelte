@@ -193,7 +193,7 @@
 
 				<section class="form-section" aria-labelledby="owner-details-title">
 					<div class="vertical-align form-section-header">
-						<User size={20} class="icon" aria-hidden="true" />
+						<User size={24} class="icon" aria-hidden="true" />
 						<h2 id="owner-details-title" class="form-section-title margin-left-s">
 							Detalhes do proprietário
 						</h2>
@@ -275,7 +275,7 @@
 
 				<section class="form-section" aria-labelledby="pet-details-title">
 					<div class="vertical-align form-section-header">
-						<PawPrint size={20} class="icon" aria-hidden="true" />
+						<PawPrint size={24} class="icon" aria-hidden="true" />
 						<h2 id="pet-details-title" class="form-section-title margin-left-s">Detalhes do animal</h2>
 					</div>
 					<div class="form-section-body">
@@ -551,7 +551,7 @@
 
 				<section class="form-section" aria-labelledby="vaccination-details-title">
 					<div class="vertical-align form-section-header">
-						<Syringe size={20} class="icon" aria-hidden="true" />
+						<Syringe size={24} class="icon" aria-hidden="true" />
 						<h2 id="vaccination-details-title" class="form-section-title margin-left-s">Vacinação</h2>
 					</div>
 					<div class="form-section-body">

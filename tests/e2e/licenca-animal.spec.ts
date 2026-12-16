@@ -21,7 +21,7 @@ test('Canideos page: validation and successful registration with the testing ema
 
 	// Client-side validation mirrors the as-is messages.
 	await page.getByRole('button', { name: 'Submeter' }).click();
-	await expect(page.getByText('This field is required.').first()).toBeVisible();
+	await expect(page.getByText('Campo obrigatório').first()).toBeVisible();
 	await expect(
 		page.getByText('Anexe o documento de vacinação antes de submeter.')
 	).toBeVisible();

@@ -1,16 +1,16 @@
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 export const MESSAGES = {
-	required: 'This field is required.',
-	email: 'Enter a valid email.',
-	phone: 'Enter a valid phone number.',
-	date: 'Enter a valid date.',
-	decimal: 'Enter a valid decimal.',
-	text: 'Enter a valid text.',
+	required: 'Campo obrigatório',
+	email: 'Email inválido',
+	phone: 'Telefone inválido',
+	date: 'Data inválida',
+	decimal: 'Valor decimal inválido',
+	text: 'Texto inválido',
 	certificateRequired: 'Anexe o documento de vacinação antes de submeter.',
 	generic: 'Ocorreu um erro. Por favor, tente novamente.',
 	photoTooLarge: (name: string) =>
-		`The photo ${name} is larger than 5 MB. Please choose a smaller file.`
+		`A fotografia ${name} é maior que 5 MB. Escolha um ficheiro mais pequeno.`
 } as const;
 
 export const PHOTO_TYPES = new Set(['image/jpeg', 'image/png']);

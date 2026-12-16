@@ -153,7 +153,23 @@ textarea {
 	align-items: center;
 	justify-content: center;
 	flex: 0 0 auto;
-	color: var(--heading);
+	color: #272b30;
+}
+
+.form-section-header {
+	gap: 0;
+}
+
+.form-section-header .icon {
+	width: 24px;
+	height: 24px;
+	min-width: 24px;
+	color: #272b30;
+	stroke-width: 2.2;
+}
+
+.form-section-header .margin-left-s {
+	margin-left: 6px;
 }
 
 .icon-green {
