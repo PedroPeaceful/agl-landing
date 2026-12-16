@@ -1,0 +1,31 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "agl-landing",
+	"compatibility_date": "2026-12-03",
+	"compatibility_flags": ["nodejs_compat"],
+	"main": ".svelte-kit/cloudflare/_worker.js",
+	"assets": {
+		"binding": "ASSETS",
+		"directory": ".svelte-kit/cloudflare"
+	},
+	"workers_dev": true,
+	"preview_urls": true,
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true
+		}
+	},
+	"vars": {
+		"APP_ENV": "production",
+		"CREATIO_MODE": "live",
+		"CREATIO_DATA_URL": "",
+		"CREATIO_AUTH_URL": "",
+		"CREATIO_TOKEN_PATH": "",
+		"TURNSTILE_SITE_KEY": "",
+		"TURNSTILE_BYPASS": "false"
+	},
+	"secrets": {
+		"required": ["CREATIO_CLIENT_ID", "CREATIO_CLIENT_SECRET", "TURNSTILE_SECRET_KEY"]
+	}
+}

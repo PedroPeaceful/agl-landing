@@ -1,0 +1,62 @@
+import { CreatioError, type CreatioGateway, type LookupItem, type PetCreationResult, type PetRegistrationInput, type VaccinationFileInput } from './types.js';
+
+/** Test organisation and requester used by the local fixture gateway and tests. */
+export const TEST_ORG_GUID = '557bb62a-a037-4bc6-9f7f-5ac11a2f7094';
+export const TEST_ORG_NAME = 'Câmara Municipal do Barreiro';
+export const TEST_OWNER_EMAIL = 'pedro.isidoro@peaceful-evolution.com';
+
+export const FIXTURE_SPECIES: LookupItem[] = [
+	{ id: 'species-dog', name: 'Cão' },
+	{ id: 'species-cat', name: 'Gato' },
+	{ id: 'species-other', name: 'Outro' }
+];
+
+export const FIXTURE_BREEDS: LookupItem[] = [
+	{ id: 'breed-serra-da-estrela', name: 'Serra da Estrela' },
+	{ id: 'breed-labrador', name: 'Labrador Retriever' },
+	{ id: 'breed-persa', name: 'Persa' },
+	{ id: 'breed-europeu', name: 'Europeu' },
+	{ id: 'breed-sem-raca', name: 'Sem raça definida' }
+];
+
+export const FIXTURE_SEXES: LookupItem[] = [
+	{ id: 'sex-male', name: 'Macho' },
+	{ id: 'sex-female', name: 'Fêmea' }
+];
+
+export class FixtureCreatioGateway implements CreatioGateway {
+	readonly submissions: Array<{ organizationId: string; input: PetRegistrationInput }> = [];
+	readonly uploads: VaccinationFileInput[] = [];
+
+	async getOrganizationName(organizationId: string) {
+		return organizationId.trim().toLowerCase() === TEST_ORG_GUID.toLowerCase() ? TEST_ORG_NAME : null;
+	}
+
+	async listSpecies() {
+		return FIXTURE_SPECIES;
+	}
+
+	async listBreeds() {
+		return FIXTURE_BREEDS;
+	}
+
+	async listSexes() {
+		return FIXTURE_SEXES;
+	}
+
+	async createPet(organizationId: string, input: PetRegistrationInput): Promise<PetCreationResult> {
+		if (!input.ownerEmail) throw new CreatioError('Owner email is required', 'fixture_validation');
+		this.submissions.push({ organizationId, input });
+		return {
+			createdPet: 'fixture-pet-1',
+			createdLicence: 'fixture-licence-1',
+			createdVaccination: 'fixture-vaccination-1'
+		};
+	}
+
+	async uploadVaccinationFile(input: VaccinationFileInput) {
+		if (!input.vaccinationId || !input.filename || input.bytes.length === 0)
+			throw new CreatioError('Invalid vaccination file payload', 'fixture_upload');
+		this.uploads.push(input);
+	}
+}

@@ -1,0 +1,19 @@
+import type { Config } from '../config.js';
+import { FixtureCreatioGateway } from './fixtures.js';
+import { LiveCreatioGateway } from './live.js';
+import type { CreatioGateway } from './types.js';
+
+export { CreatioError } from './types.js';
+export type {
+	CreatioGateway,
+	LookupItem,
+	PetCreationResult,
+	PetRegistrationInput,
+	UploadedPhoto,
+	VaccinationFileInput
+} from './types.js';
+export { TEST_ORG_GUID, TEST_ORG_NAME, TEST_OWNER_EMAIL } from './fixtures.js';
+
+export function createGateway(config: Config): CreatioGateway {
+	return config.mode === 'fixture' ? new FixtureCreatioGateway() : new LiveCreatioGateway(config);
+}

@@ -1,0 +1,11 @@
+APP_ENV=development
+CREATIO_MODE=fixture
+# Live Creatio settings — fill these when CREATIO_MODE=live:
+# CREATIO_DATA_URL=https://<tenant>.creatio.com
+# CREATIO_AUTH_URL=https://<tenant>-is.creatio.com
+# CREATIO_TOKEN_PATH=/connect/token   # take the exact path from the REST definition in Service Studio
+# CREATIO_CLIENT_ID=
+# CREATIO_CLIENT_SECRET=
+TURNSTILE_BYPASS=true
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=

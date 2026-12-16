@@ -1,0 +1,295 @@
+import type { Config } from '../config.js';
+import {
+	CreatioError,
+	type CreatioGateway,
+	type LookupItem,
+	type PetCreationResult,
+	type PetRegistrationInput,
+	type VaccinationFileInput
+} from './types.js';
+
+type FetchLike = typeof fetch;
+type TokenCacheEntry = { token: string; expiresAt: number };
+
+const tokenCache = new Map<string, TokenCacheEntry>();
+
+/** Test helper: clear the per-isolate token cache. */
+export function resetTokenCacheForTests() {
+	tokenCache.clear();
+}
+
+function normalizeResultValue(raw: unknown): Record<string, unknown> {
+	let value = raw;
+	if (typeof value === 'string') {
+		try {
+			value = JSON.parse(value);
+		} catch {
+			return {};
+		}
+	}
+	if (Array.isArray(value)) {
+		const out: Record<string, unknown> = {};
+		for (const item of value) {
+			if (item && typeof item === 'object') {
+				const entry = item as Record<string, unknown>;
+				const name = entry.name ?? entry.Name;
+				if (typeof name === 'string') out[name] = entry.value ?? entry.Value ?? '';
+			}
+		}
+		return out;
+	}
+	if (value && typeof value === 'object') {
+		const record = value as Record<string, unknown>;
+		if (record.Data && typeof record.Data === 'object' && !Array.isArray(record.Data))
+			return record.Data as Record<string, unknown>;
+		return record;
+	}
+	return {};
+}
+
+function asText(value: unknown) {
+	return value == null ? '' : String(value).trim();
+}
+
+export class LiveCreatioGateway implements CreatioGateway {
+	private readonly config: Config;
+	private readonly fetchImpl: FetchLike;
+
+	constructor(config: Config, fetchImpl: FetchLike = fetch) {
+		this.config = config;
+		this.fetchImpl = fetchImpl;
+	}
+
+	private async getToken() {
+		const cached = tokenCache.get(this.config.creatioClientId);
+		if (cached && cached.expiresAt > Date.now() + 5_000) return cached.token;
+
+		const body = new URLSearchParams({
+			grant_type: 'client_credentials',
+			client_id: this.config.creatioClientId,
+			client_secret: this.config.creatioClientSecret
+		});
+		let response: Response;
+		try {
+			response = await this.fetchImpl(`${this.config.creatioAuthUrl}${this.config.creatioTokenPath}`, {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/x-www-form-urlencoded',
+					Accept: 'application/json'
+				},
+				body
+			});
+		} catch {
+			throw new CreatioError('Could not reach the Creatio token endpoint', 'token_network');
+		}
+		const text = await response.text();
+		if (!response.ok)
+			throw new CreatioError(`Creatio token endpoint returned HTTP ${response.status}`, 'token_http');
+		let data: Record<string, unknown>;
+		try {
+			data = JSON.parse(text) as Record<string, unknown>;
+		} catch {
+			throw new CreatioError('Creatio token endpoint returned invalid JSON', 'token_parse');
+		}
+		const token = asText(data.access_token);
+		const expiresIn = Number(data.expires_in);
+		if (!token) throw new CreatioError('Creatio token response has no access_token', 'token_response');
+		if (!Number.isFinite(expiresIn) || expiresIn <= 0)
+			throw new CreatioError('Creatio token response has no expires_in', 'token_response');
+		tokenCache.set(this.config.creatioClientId, {
+			token,
+			expiresAt: Date.now() + Math.max(0, expiresIn * 1000 - 30_000)
+		});
+		return token;
+	}
+
+	private async odataList(object: string): Promise<LookupItem[]> {
+		const token = await this.getToken();
+		const url = new URL(`${this.config.creatioDataUrl}/0/odata/${object}`);
+		url.searchParams.set('$select', 'Id,Name');
+		url.searchParams.set('$orderby', 'Name');
+		let response: Response;
+		try {
+			response = await this.fetchImpl(url.toString(), {
+				method: 'GET',
+				headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+			});
+		} catch {
+			throw new CreatioError(`Could not reach Creatio OData ${object}`, 'odata_network');
+		}
+		const text = await response.text();
+		if (!response.ok)
+			throw new CreatioError(`Creatio OData ${object} returned HTTP ${response.status}`, 'odata_http');
+		let data: Record<string, unknown>;
+		try {
+			data = JSON.parse(text) as Record<string, unknown>;
+		} catch {
+			throw new CreatioError(`Creatio OData ${object} returned invalid JSON`, 'odata_parse');
+		}
+		if (data.error) throw new CreatioError(`Creatio OData ${object} returned an error`, 'odata_error');
+		const values = data.value;
+		if (!Array.isArray(values))
+			throw new CreatioError(`Creatio OData ${object} returned no value array`, 'odata_shape');
+		return values
+			.map((row) => {
+				const item = (row ?? {}) as Record<string, unknown>;
+				const id = item.Id ?? item.id;
+				const name = item.Name ?? item.name;
+				return { id: id == null ? '' : String(id), name: name == null ? '' : String(name) };
+			})
+			.filter((item) => item.id !== '' && item.name !== '');
+	}
+
+	private async runProcess(
+		schemaName: string,
+		parameterValues: Array<{ name: string; value: string }>,
+		outputs: string[]
+	) {
+		const token = await this.getToken();
+		let response: Response;
+		try {
+			response = await this.fetchImpl(
+				`${this.config.creatioDataUrl}/0/ServiceModel/ProcessEngineService.svc/RunProcess`,
+				{
+					method: 'POST',
+					headers: {
+						Authorization: `Bearer ${token}`,
+						'Content-Type': 'application/json',
+						Accept: 'application/json'
+					},
+					body: JSON.stringify({
+						schemaName,
+						parameterValues,
+						resultParameterNames: outputs
+					})
+				}
+			);
+		} catch {
+			throw new CreatioError(`Could not reach Creatio process ${schemaName}`, 'process_network');
+		}
+		const text = await response.text();
+		if (!response.ok)
+			throw new CreatioError(
+				`Creatio process ${schemaName} returned HTTP ${response.status}`,
+				'process_http'
+			);
+		let parsed: Record<string, unknown>;
+		try {
+			parsed = JSON.parse(text) as Record<string, unknown>;
+		} catch {
+			throw new CreatioError(`Creatio process ${schemaName} returned invalid JSON`, 'process_parse');
+		}
+		const success =
+			parsed.success === true || String(parsed.success ?? '').toLowerCase() === 'true';
+		if (!success) {
+			const errorInfo = parsed.errorInfo as Record<string, unknown> | undefined;
+			const message = asText(errorInfo?.message) || `Creatio process ${schemaName} failed`;
+			throw new CreatioError(message, 'process_failed');
+		}
+		return normalizeResultValue(parsed.resultParameterValues);
+	}
+
+	async getOrganizationName(organizationId: string) {
+		const result = await this.runProcess(
+			'UsrPetGetOrganizationName',
+			[{ name: 'UsrOrganizationId', value: organizationId }],
+			['UsrName']
+		);
+		const name = asText(result.UsrName ?? result.Usrname ?? result.Usrname);
+		return name || null;
+	}
+
+	async listSpecies() {
+		return this.odataList('UsrPetSpecies');
+	}
+
+	async listBreeds() {
+		return this.odataList('UsrPetBreed');
+	}
+
+	async listSexes() {
+		return this.odataList('UsrPetSex');
+	}
+
+	async createPet(organizationId: string, input: PetRegistrationInput): Promise<PetCreationResult> {
+		const parameters: Array<{ name: string; value: string }> = [
+			{ name: 'PetNameParameter', value: input.petName },
+			{ name: 'SpeciesParameter', value: input.speciesId },
+			{ name: 'BreedParameter', value: input.breedId },
+			{ name: 'SexParameter', value: input.sexId },
+			{ name: 'MicrochipNumberParameter', value: input.microchipNumber },
+			{ name: 'ColorMarkingsParameter', value: input.colorAndMarkings },
+			{ name: 'WeightParameter', value: input.weightKg },
+			{ name: 'NotesParameter', value: input.notes },
+			{ name: 'OwnerEmailParameter', value: input.ownerEmail },
+			{ name: 'OwnerPhoneParameter', value: input.ownerPhone },
+			{ name: 'OwnerNameParameter', value: input.ownerName },
+			{ name: 'OrganizationParameter', value: organizationId },
+			{ name: 'BirthDateParameter', value: input.dateOfBirth },
+			{ name: 'VaccineTypeParameter', value: '' },
+			{ name: 'AdministeredOnParameter', value: '' },
+			{ name: 'ValidUntilParameter', value: input.validUntil },
+			{ name: 'VeterinarianParameter', value: input.veterinarian },
+			{ name: 'ClinicParameter', value: input.clinic },
+			{ name: 'SterilizedParameter', value: input.sterilized ? 'true' : 'false' },
+			{ name: 'PhotoBase64Parameter', value: input.photo?.base64 ?? '' }
+		];
+		const result = await this.runProcess('UsrPetCreateWithLicence', parameters, [
+			'CreatedPetParameter',
+			'CreatedLicenceParameter',
+			'CreatedVaccinationParameter'
+		]);
+		const createdPet = asText(result.CreatedPetParameter);
+		const createdLicence = asText(result.CreatedLicenceParameter);
+		const createdVaccination = asText(result.CreatedVaccinationParameter);
+		if (!createdPet)
+			throw new CreatioError('The process ran but returned no pet identifier.', 'missing_pet_id');
+		return { createdPet, createdLicence, createdVaccination };
+	}
+
+	async uploadVaccinationFile(input: VaccinationFileInput) {
+		if (!input.vaccinationId || !input.filename || input.bytes.length === 0)
+			throw new CreatioError('Vaccination file payload is incomplete', 'upload_validation');
+		const token = await this.getToken();
+		const query = new URLSearchParams({
+			fileId: crypto.randomUUID(),
+			totalFileLength: String(input.bytes.length),
+			mimeType: input.mimeType,
+			fileName: input.filename,
+			columnName: 'Data',
+			entitySchemaName: 'UsrVaccinationRecordFile',
+			parentColumnName: 'UsrVaccinationRecord',
+			parentColumnValue: input.vaccinationId
+		});
+		const safeFilename = input.filename.replace(/["\r\n]/g, '_');
+		let response: Response;
+		try {
+			response = await this.fetchImpl(
+				`${this.config.creatioDataUrl}/0/rest/FileApiService/UploadFile?${query.toString()}`,
+				{
+					method: 'POST',
+					headers: {
+						Authorization: `Bearer ${token}`,
+						'Content-Type': input.mimeType,
+						'Content-Range': `bytes 0-${input.bytes.length - 1}/${input.bytes.length}`,
+						'Content-Disposition': `attachment; filename="${safeFilename}"`
+					},
+					body: new Blob([input.bytes as unknown as BlobPart], { type: input.mimeType })
+				}
+			);
+		} catch {
+			throw new CreatioError('Could not reach the Creatio file endpoint', 'upload_network');
+		}
+		const text = await response.text();
+		if (!response.ok)
+			throw new CreatioError(`Creatio file import returned HTTP ${response.status}`, 'upload_http');
+		let data: Record<string, unknown>;
+		try {
+			data = JSON.parse(text) as Record<string, unknown>;
+		} catch {
+			throw new CreatioError('Creatio file import returned invalid JSON', 'upload_parse');
+		}
+		const ok = data.Success === true || data.success === true;
+		if (!ok) throw new CreatioError('Creatio file import was not accepted', 'upload_rejected');
+	}
+}

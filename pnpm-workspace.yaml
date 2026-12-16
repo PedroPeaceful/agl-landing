@@ -1,0 +1,10 @@
+allowBuilds:
+  workerd: true
+  esbuild: true
+engineStrict: true
+
+# Runed 0.38 is the SvelteKit 3-compatible line used by Bits UI and svelte-toolbelt.
+overrides:
+  runed: 0.38.0
+  # Keep the tested @cloudflare/vite-plugin version alongside wrangler 4.170.0.
+  '@cloudflare/vite-plugin': 1.70.2

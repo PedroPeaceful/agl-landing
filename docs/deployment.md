@@ -1,0 +1,31 @@
+# Deployment notes — Landing Pages
+
+Deployment is **not authorised by building the app**. Do not provision Cloudflare resources or deploy without an
+explicit instruction for this app.
+
+## Cloudflare configuration
+
+Wrangler config: `wrangler.jsonc` (Worker `agl-landing`, static assets, no D1/R2 bindings).
+
+Production vars (set per environment by AGL operations):
+
+- `CREATIO_MODE=live`
+- `CREATIO_DATA_URL=https://<creatio-data-host>`
+- `CREATIO_AUTH_URL=https://<creatio-oauth-host>`
+- `CREATIO_TOKEN_PATH=<path from REST definition, e.g. /connect/token>`
+- `TURNSTILE_SITE_KEY=<site key>`
+- `TURNSTILE_BYPASS=false`
+
+Secrets (Worker secrets, never in git):
+
+- `CREATIO_CLIENT_ID`
+- `CREATIO_CLIENT_SECRET`
+- `TURNSTILE_SECRET_KEY`
+
+`TURNSTILE_BYPASS=true` is a deliberate backdoor for a catastrophic Turnstile outage or development tests; it is
+never accepted from the client and must remain `false` in production by default.
+
+## Local-only state
+
+`.dev.vars` (gitignored) holds the local fixture configuration and signing secret. No database, bucket or
+migration exists for this Worker.
