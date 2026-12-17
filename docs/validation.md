@@ -1,21 +1,25 @@
-# Validation — Landing Pages Canideos slice
+# Validation — Landing Pages (Canideos + PAMA annual plan)
 
 | Check | Command | What it covers |
 | --- | --- | --- |
 | Types + Svelte | `pnpm check` | `wrangler types --check`, SvelteKit sync, svelte-check |
-| Unit tests | `pnpm test` | Form validation messages (required/email/phone/date/decimal/certificate/photo), clean URLs + legacy mapping, fixture gateway, live gateway wire contract against mocked fetch |
-| Browser tests | `pnpm test:e2e` | Canideos page render, client validation, successful fixture submission with `pedro.isidoro@peaceful-evolution.com`, legacy 301 to clean path, unknown organisation → error page |
+| Unit tests | `pnpm test` | Canideos validation and PAMA validation (NIF, dates, budgets, participants, attachments), clean URLs + legacy mapping, fixture gateway, live gateway wire contract for pets and annual plans |
+| Browser tests | `pnpm test:e2e` | Canideos + PAMA annual plan render, Portuguese client validation, wizard activity add/list, successful fixture submissions with `pedro.isidoro@peaceful-evolution.com`, legacy 301s to clean paths, unknown organisation → error page |
 | Build | `pnpm build` | Cloudflare Worker build (adapter-cloudflare) |
 | All of the above | `pnpm validate` | `check` + `test` + `build` |
 
-## Not yet proven (needs live Dev Creatio access)
+## Live Dev Creatio verification (2026-12-17)
 
-- Live OAuth token request against the actual token endpoint path.
-- Live OData reads and process calls (`UsrPetGetOrganizationName`, `UsrPetCreateWithLicence`) and the envelope
-  shape returned by the current Creatio tenant.
-- Live `FileApiService/UploadFile` acceptance and the resulting attachment on `UsrVaccinationRecord`.
-- Real Turnstile verification without bypass; local runs use `TURNSTILE_BYPASS=true` (logged server-side).
-- Real e-mail acknowledgement (sent by Creatio, not this app).
+Validated manually against Dev Creatio using `pedro.isidoro@peaceful-evolution.com`:
+
+- OAuth token mint and `UsrPAMAGetOrganizationName` resolving Câmara Municipal do Barreiro.
+- Canideos: `UsrPetCreateWithLicence` and `FileApiService/UploadFile` (`UsrVaccinationRecordFile`).
+- PAMA annual plan: `UsrPAMACreateAnnualPlanAndActivities` and `FileApiService/UploadFile`
+  (`UsrAnnualPlanFile`); OData confirmed the created `UsrAnnualPlanActivity` row (participants 50, budget
+  1500, logistic support, planned dates) and the uploaded `plano-teste.pdf` linked to the same plan id.
+- Real Turnstile verification without bypass remains untested; local runs use `TURNSTILE_BYPASS=true`.
+- Real e-mail delivery/acknowledgement remains Creatio-side and untested here.
+- Note on Dev data: submitting from a live preview creates real records in Dev Creatio.
 
 ## Browser library note
 

@@ -1,4 +1,14 @@
-import { CreatioError, type CreatioGateway, type LookupItem, type PetCreationResult, type PetRegistrationInput, type VaccinationFileInput } from './types.js';
+import {
+	CreatioError,
+	type AnnualPlanCreationResult,
+	type AnnualPlanFileInput,
+	type AnnualPlanInput,
+	type CreatioGateway,
+	type LookupItem,
+	type PetCreationResult,
+	type PetRegistrationInput,
+	type VaccinationFileInput
+} from './types.js';
 
 /** Test organisation and requester used by the local fixture gateway and tests. */
 export const TEST_ORG_GUID = '557bb62a-a037-4bc6-9f7f-5ac11a2f7094';
@@ -27,9 +37,15 @@ export const FIXTURE_SEXES: LookupItem[] = [
 export class FixtureCreatioGateway implements CreatioGateway {
 	readonly submissions: Array<{ organizationId: string; input: PetRegistrationInput }> = [];
 	readonly uploads: VaccinationFileInput[] = [];
+	readonly annualPlanSubmissions: AnnualPlanInput[] = [];
+	readonly annualPlanUploads: AnnualPlanFileInput[] = [];
 
 	async getOrganizationName(organizationId: string) {
 		return organizationId.trim().toLowerCase() === TEST_ORG_GUID.toLowerCase() ? TEST_ORG_NAME : null;
+	}
+
+	async getPamaOrganizationName(organizationId: string) {
+		return this.getOrganizationName(organizationId);
 	}
 
 	async listSpecies() {
@@ -58,5 +74,18 @@ export class FixtureCreatioGateway implements CreatioGateway {
 		if (!input.vaccinationId || !input.filename || input.bytes.length === 0)
 			throw new CreatioError('Invalid vaccination file payload', 'fixture_upload');
 		this.uploads.push(input);
+	}
+
+	async createAnnualPlan(input: AnnualPlanInput): Promise<AnnualPlanCreationResult> {
+		if (!input.organizationId || !input.associationName || !input.activities.length)
+			throw new CreatioError('Invalid annual plan payload', 'fixture_validation');
+		this.annualPlanSubmissions.push(input);
+		return { createdPlan: `fixture-plan-${this.annualPlanSubmissions.length}` };
+	}
+
+	async uploadAnnualPlanFile(input: AnnualPlanFileInput) {
+		if (!input.planId || !input.filename || input.bytes.length === 0)
+			throw new CreatioError('Invalid annual plan file payload', 'fixture_upload');
+		this.annualPlanUploads.push(input);
 	}
 }

@@ -30,6 +30,21 @@ describe('clean public URLs (R-25)', () => {
 		expect(routeForToken('UNKNOWN')).toBeNull();
 	});
 
+	it('maps PAMA annual plan legacy URLs to the clean plano-anual path', async () => {
+		let thrown: { status?: number; location?: string } | undefined;
+		try {
+			await legacyRedirect(
+				new URL(
+					`https://example.test/LandingPage?OrganizationId=${guid}&ScreenName=PAMA_ACTIVITIES`
+				)
+			);
+		} catch (error) {
+			thrown = error as { status?: number; location?: string };
+		}
+		expect(thrown?.status).toBe(301);
+		expect(thrown?.location).toBe(`/movimento-associativo/${guid}/plano-anual`);
+	});
+
 	it('maps legacy URLs to the clean path with the GUID carried through', async () => {
 		let thrown: { status?: number; location?: string } | undefined;
 		try {

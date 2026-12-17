@@ -211,3 +211,143 @@ describe('live gateway wire contract', () => {
 		expect(headers.Authorization).toBe('Bearer token-1');
 	});
 });
+
+describe('PAMA gateway contract', () => {
+	beforeEach(() => resetTokenCacheForTests());
+
+	it('fixture gateway creates a plan and uploads files with the testing email', async () => {
+		const gateway = new FixtureCreatioGateway();
+		expect(await gateway.getPamaOrganizationName(TEST_ORG_GUID)).toBe(TEST_ORG_NAME);
+		const created = await gateway.createAnnualPlan({
+			organizationId: TEST_ORG_GUID,
+			associationName: 'Associação de Teste',
+			associationNif: '509442013',
+			planYear: 2027,
+			planTitle: 'Plano de Teste',
+			summary: 'Resumo',
+			requesterName: 'Pedro Isidoro',
+			requesterPhone: '+351912345678',
+			requesterEmail: TEST_OWNER_EMAIL,
+			activities: [
+				{
+					activityTitle: 'Atividade',
+					activityDescription: 'Descrição',
+					activityLocation: 'Barreiro',
+					plannedStartDate: '2027-06-10T10:00:00',
+					plannedEndDate: '2027-06-10T12:00:00',
+					requestedBudget: 100,
+					expectedParticipants: 10,
+					requestedLogisticSupport: 'Apoio'
+				}
+			]
+		});
+		expect(created.createdPlan).toBe('fixture-plan-1');
+		expect(gateway.annualPlanSubmissions[0].requesterEmail).toBe(TEST_OWNER_EMAIL);
+		await gateway.uploadAnnualPlanFile({
+			planId: created.createdPlan,
+			filename: 'plano.pdf',
+			mimeType: 'application/pdf',
+			bytes: new Uint8Array([1, 2, 3])
+		});
+		expect(gateway.annualPlanUploads).toHaveLength(1);
+		expect(gateway.annualPlanUploads[0].planId).toBe('fixture-plan-1');
+	});
+
+	it('live gateway resolves the PAMA organisation and calls the annual plan process with the JSON payload', async () => {
+		const processBodies: Array<Record<string, unknown>> = [];
+		const fetchMock: typeof fetch = async (input, init) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			if (url.includes('/ProcessEngineService.svc/RunProcess')) {
+				const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+				processBodies.push(body);
+				if (body.schemaName === 'UsrPAMAGetOrganizationName')
+					return json({ success: true, resultParameterValues: { UsrName: TEST_ORG_NAME } });
+				if (body.schemaName === 'UsrPAMACreateAnnualPlanAndActivities')
+					return json({
+						success: true,
+						resultParameterValues: { UsrCreatedAnnualPlan: 'plan-123' }
+					});
+			}
+			throw new Error(`unexpected ${url}`);
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		expect(await gateway.getPamaOrganizationName(TEST_ORG_GUID)).toBe(TEST_ORG_NAME);
+		const params = processBodies[0].parameterValues as Array<{ name: string; value: string }>;
+		expect(processBodies[0].schemaName).toBe('UsrPAMAGetOrganizationName');
+		expect(params).toEqual([{ name: 'UsrOrganizationId', value: TEST_ORG_GUID }]);
+
+		const created = await gateway.createAnnualPlan({
+			organizationId: TEST_ORG_GUID,
+			associationName: 'Associação de Teste',
+			associationNif: '509442013',
+			planYear: 2027,
+			planTitle: 'Plano de Teste',
+			summary: 'Resumo',
+			requesterName: 'Pedro Isidoro',
+			requesterPhone: '+351912345678',
+			requesterEmail: TEST_OWNER_EMAIL,
+			activities: [
+				{
+					activityTitle: 'Atividade',
+					activityDescription: 'Descrição',
+					activityLocation: 'Barreiro',
+					plannedStartDate: '2027-06-10T10:00:00',
+					plannedEndDate: '2027-06-10T12:00:00',
+					requestedBudget: 1500,
+					expectedParticipants: 50,
+					requestedLogisticSupport: 'Apoio'
+				}
+			]
+		});
+		expect(created.createdPlan).toBe('plan-123');
+		const createCall = processBodies[1];
+		expect(createCall.schemaName).toBe('UsrPAMACreateAnnualPlanAndActivities');
+		expect(createCall.resultParameterNames).toEqual(['UsrCreatedAnnualPlan']);
+		const createParams = createCall.parameterValues as Array<{ name: string; value: string }>;
+		expect(createParams).toHaveLength(1);
+		expect(createParams[0].name).toBe('UsrPlanInfo');
+		const planInfo = JSON.parse(createParams[0].value) as Record<string, any>;
+		expect(planInfo.UsrCityCouncilRecipient).toBe(TEST_ORG_GUID);
+		expect(planInfo.UsrAssociationName).toBe('Associação de Teste');
+		expect(planInfo.UsrRequesterEmail).toBe(TEST_OWNER_EMAIL);
+		expect(planInfo.UsrPlanYear).toBe(2027);
+		expect(planInfo.UsrPlanActivitiesList).toHaveLength(1);
+		expect(planInfo.UsrPlanActivitiesList[0].UsrRequestedBudget).toBe(1500);
+		expect(planInfo.UsrPlanActivitiesList[0].UsrExpectedParticipants).toBe(50);
+	});
+
+	it('live gateway uploads annual plan files to UsrAnnualPlanFile with the UsrAnnualPlan parent', async () => {
+		let uploadUrl: URL | undefined;
+		let uploadInit: RequestInit | undefined;
+		const fetchMock: typeof fetch = async (input, init) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			if (url.includes('/0/rest/FileApiService/UploadFile')) {
+				uploadUrl = new URL(url);
+				uploadInit = init;
+				return json({ Success: true });
+			}
+			throw new Error(`unexpected ${url}`);
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		await gateway.uploadAnnualPlanFile({
+			planId: 'plan-123',
+			filename: 'plano anual.pdf',
+			mimeType: 'application/pdf',
+			bytes: new Uint8Array([1, 2, 3])
+		});
+		expect(uploadUrl?.searchParams.get('entitySchemaName')).toBe('UsrAnnualPlanFile');
+		expect(uploadUrl?.searchParams.get('parentColumnName')).toBe('UsrAnnualPlan');
+		expect(uploadUrl?.searchParams.get('parentColumnValue')).toBe('plan-123');
+		expect(uploadUrl?.searchParams.get('columnName')).toBe('Data');
+		expect(uploadUrl?.searchParams.get('fileName')).toBe('plano anual.pdf');
+		expect(uploadInit?.headers as Record<string, string>).toMatchObject({
+			'Content-Type': 'application/pdf',
+			'Content-Range': 'bytes 0-2/3',
+			'Content-Disposition': 'attachment; filename="plano anual.pdf"'
+		});
+	});
+});

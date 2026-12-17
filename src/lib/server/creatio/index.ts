@@ -5,6 +5,10 @@ import type { CreatioGateway } from './types.js';
 
 export { CreatioError } from './types.js';
 export type {
+	AnnualPlanActivityInput,
+	AnnualPlanCreationResult,
+	AnnualPlanFileInput,
+	AnnualPlanInput,
 	CreatioGateway,
 	LookupItem,
 	PetCreationResult,

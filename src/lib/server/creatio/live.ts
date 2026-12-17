@@ -1,6 +1,9 @@
 import type { Config } from '../config.js';
 import {
 	CreatioError,
+	type AnnualPlanCreationResult,
+	type AnnualPlanFileInput,
+	type AnnualPlanInput,
 	type CreatioGateway,
 	type LookupItem,
 	type PetCreationResult,
@@ -199,6 +202,16 @@ export class LiveCreatioGateway implements CreatioGateway {
 		return name || null;
 	}
 
+	async getPamaOrganizationName(organizationId: string) {
+		const result = await this.runProcess(
+			'UsrPAMAGetOrganizationName',
+			[{ name: 'UsrOrganizationId', value: organizationId }],
+			['UsrName']
+		);
+		const name = asText(result.UsrName ?? result.Usrname);
+		return name || null;
+	}
+
 	async listSpecies() {
 		return this.odataList('UsrPetSpecies');
 	}
@@ -247,9 +260,49 @@ export class LiveCreatioGateway implements CreatioGateway {
 		return { createdPet, createdLicence, createdVaccination };
 	}
 
-	async uploadVaccinationFile(input: VaccinationFileInput) {
-		if (!input.vaccinationId || !input.filename || input.bytes.length === 0)
-			throw new CreatioError('Vaccination file payload is incomplete', 'upload_validation');
+	async createAnnualPlan(input: AnnualPlanInput): Promise<AnnualPlanCreationResult> {
+		if (!input.organizationId || !input.associationName || !input.activities.length)
+			throw new CreatioError('Annual plan payload is incomplete', 'plan_validation');
+		const payload = {
+			UsrAssociationName: input.associationName,
+			UsrCityCouncilRecipient: input.organizationId,
+			UsrAssociationNIF: input.associationNif,
+			UsrPlanActivitiesList: input.activities.map((activity) => ({
+				UsrActivityDescription: activity.activityDescription,
+				UsrActivityLocation: activity.activityLocation,
+				UsrActivityTitle: activity.activityTitle,
+				UsrRequestedBudget: activity.requestedBudget,
+				UsrExpectedParticipants: activity.expectedParticipants,
+				UsrPlannedEndDate: activity.plannedEndDate,
+				UsrPlannedStartDate: activity.plannedStartDate,
+				UsrRequestedLogisticSupport: activity.requestedLogisticSupport
+			})),
+			UsrPlanTitle: input.planTitle,
+			UsrPlanYear: input.planYear,
+			UsrRequesterEmail: input.requesterEmail,
+			UsrRequesterName: input.requesterName,
+			UsrRequesterPhone: input.requesterPhone,
+			UsrSummary: input.summary
+		};
+		const result = await this.runProcess(
+			'UsrPAMACreateAnnualPlanAndActivities',
+			[{ name: 'UsrPlanInfo', value: JSON.stringify(payload) }],
+			['UsrCreatedAnnualPlan']
+		);
+		const createdPlan = asText(result.UsrCreatedAnnualPlan);
+		if (!createdPlan)
+			throw new CreatioError('The process ran but returned no annual plan identifier.', 'missing_plan_id');
+		return { createdPlan };
+	}
+
+	private async uploadFileToCreatio(input: {
+		entitySchemaName: string;
+		parentColumnName: string;
+		parentColumnValue: string;
+		filename: string;
+		mimeType: string;
+		bytes: Uint8Array;
+	}) {
 		const token = await this.getToken();
 		const query = new URLSearchParams({
 			fileId: crypto.randomUUID(),
@@ -257,9 +310,9 @@ export class LiveCreatioGateway implements CreatioGateway {
 			mimeType: input.mimeType,
 			fileName: input.filename,
 			columnName: 'Data',
-			entitySchemaName: 'UsrVaccinationRecordFile',
-			parentColumnName: 'UsrVaccinationRecord',
-			parentColumnValue: input.vaccinationId
+			entitySchemaName: input.entitySchemaName,
+			parentColumnName: input.parentColumnName,
+			parentColumnValue: input.parentColumnValue
 		});
 		const safeFilename = input.filename.replace(/["\r\n]/g, '_');
 		let response: Response;
@@ -291,5 +344,31 @@ export class LiveCreatioGateway implements CreatioGateway {
 		}
 		const ok = data.Success === true || data.success === true;
 		if (!ok) throw new CreatioError('Creatio file import was not accepted', 'upload_rejected');
+	}
+
+	async uploadVaccinationFile(input: VaccinationFileInput) {
+		if (!input.vaccinationId || !input.filename || input.bytes.length === 0)
+			throw new CreatioError('Vaccination file payload is incomplete', 'upload_validation');
+		await this.uploadFileToCreatio({
+			entitySchemaName: 'UsrVaccinationRecordFile',
+			parentColumnName: 'UsrVaccinationRecord',
+			parentColumnValue: input.vaccinationId,
+			filename: input.filename,
+			mimeType: input.mimeType,
+			bytes: input.bytes
+		});
+	}
+
+	async uploadAnnualPlanFile(input: AnnualPlanFileInput) {
+		if (!input.planId || !input.filename || input.bytes.length === 0)
+			throw new CreatioError('Annual plan file payload is incomplete', 'upload_validation');
+		await this.uploadFileToCreatio({
+			entitySchemaName: 'UsrAnnualPlanFile',
+			parentColumnName: 'UsrAnnualPlan',
+			parentColumnValue: input.planId,
+			filename: input.filename,
+			mimeType: input.mimeType,
+			bytes: input.bytes
+		});
 	}
 }

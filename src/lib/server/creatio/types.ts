@@ -39,13 +39,51 @@ export type VaccinationFileInput = {
 	bytes: Uint8Array;
 };
 
+export type AnnualPlanActivityInput = {
+	activityTitle: string;
+	activityDescription: string;
+	activityLocation: string;
+	plannedStartDate: string;
+	plannedEndDate: string;
+	requestedBudget: number;
+	expectedParticipants: number;
+	requestedLogisticSupport: string;
+};
+
+export type AnnualPlanInput = {
+	organizationId: string;
+	associationName: string;
+	associationNif: string;
+	planYear: number;
+	planTitle: string;
+	summary: string;
+	requesterName: string;
+	requesterPhone: string;
+	requesterEmail: string;
+	activities: AnnualPlanActivityInput[];
+};
+
+export type AnnualPlanCreationResult = {
+	createdPlan: string;
+};
+
+export type AnnualPlanFileInput = {
+	planId: string;
+	filename: string;
+	mimeType: string;
+	bytes: Uint8Array;
+};
+
 export interface CreatioGateway {
 	getOrganizationName(organizationId: string): Promise<string | null>;
+	getPamaOrganizationName(organizationId: string): Promise<string | null>;
 	listSpecies(): Promise<LookupItem[]>;
 	listBreeds(): Promise<LookupItem[]>;
 	listSexes(): Promise<LookupItem[]>;
 	createPet(organizationId: string, input: PetRegistrationInput): Promise<PetCreationResult>;
 	uploadVaccinationFile(input: VaccinationFileInput): Promise<void>;
+	createAnnualPlan(input: AnnualPlanInput): Promise<AnnualPlanCreationResult>;
+	uploadAnnualPlanFile(input: AnnualPlanFileInput): Promise<void>;
 }
 
 export class CreatioError extends Error {

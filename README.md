@@ -1,12 +1,13 @@
-# Landing Pages — Movimento Associativo / Canideos first slice
+# Landing Pages — Canideos & PAMA annual plan
 
 One SvelteKit + Svelte 5 app on Cloudflare Workers, containing the Landing Pages solution with three vertical groups:
 `licenca-animal`, `movimento-associativo` and `concursos-publicos`.
 
-This first slice implements the **Canideos pet-registration page**:
+Implemented pages:
 
 ```
-/licenca-animal/{guid}/pedido
+/licenca-animal/{guid}/pedido                      Canideos pet registration
+/movimento-associativo/{guid}/plano-anual          PAMA annual activity plan (two-step wizard)
 ```
 
 The scope, URLs and 1-1 fidelity decisions come from [PLAN.html](../../docs/target/landing-page/PLAN.html) and
@@ -33,14 +34,14 @@ In fixture mode the only valid organisation is:
 - Test requester e-mail: `pedro.isidoro@peaceful-evolution.com`
 - Lookups: fixture species/breed/sex lists in `src/lib/server/creatio/fixtures.ts`
 
-Open the clean static URL directly:
+Open the clean static URLs directly:
 
 ```
 http://127.0.0.1:5173/licenca-animal/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/pedido
+http://127.0.0.1:5173/movimento-associativo/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/plano-anual
 ```
 
-The legacy URL `/LandingPage?OrganizationId=557bb62a-a037-4bc6-9f7f-5ac11a2f7094&ScreenName=CANIDEOS_PETCREATE`
-also 301s to it.
+The legacy URLs (`ScreenName=CANIDEOS_PETCREATE` / `PAMA_ACTIVITIES`) 301 to those clean paths.
 
 ### Fixture vs live Creatio
 
@@ -54,26 +55,31 @@ also 301s to it.
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile keys when not bypassed |
 | `TURNSTILE_BYPASS` | Local-only backdoor; default `false`, `.dev.vars` sets `true` for fixture dev |
 
-In live mode the gateway uses `@fullcalendar`-free direct calls: OAuth token mint/cache, OData reads with
-structured parameters, `RunProcess` for `UsrPetGetOrganizationName` / `UsrPetCreateWithLicence`, and
-`FileApiService/UploadFile` with `Content-Range` for the vaccination certificate.
+In live mode the gateway uses direct calls: OAuth token mint/cache, OData reads with structured parameters,
+`RunProcess` for `UsrPetGetOrganizationName` / `UsrPetCreateWithLicence` / `UsrPAMAGetOrganizationName` /
+`UsrPAMACreateAnnualPlanAndActivities`, and `FileApiService/UploadFile` with `Content-Range` for vaccination
+certificates and annual-plan attachments (`UsrVaccinationRecordFile`, `UsrAnnualPlanFile`).
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm setup` | Create local `.dev.vars`, generate Worker types |
+| `pnpm setup` | Create local `.dev.vars` (fixture mode) |
 | `pnpm dev` | Vite dev server on 127.0.0.1:5173 |
 | `pnpm dev:hosted` | Guarded hosted workspace preview (`docs/hosted-preview.md`) |
 | `pnpm check` | Type check |
-| `pnpm test` | Unit tests (validation, clean URLs + legacy mapping, gateway contract) |
-| `pnpm test:e2e` | Playwright tests for the Canideos page |
+| `pnpm test` | Unit tests (Canideos + PAMA validation, clean URLs + legacy mapping, gateway contract) |
+| `pnpm test:e2e` | Playwright tests for Canideos and PAMA annual plan |
 | `pnpm build` | Build the Cloudflare Worker bundle |
 | `pnpm validate` | `check` + `test` + `build` |
 
 ## Notes
 
 - No database, no R2 bucket, no outbox: writes go directly to Creatio; failures redirect to `/erro`.
-- Public URLs are clean static paths (`/licenca-animal/{guid}/pedido`); the organisation GUID is verified against Creatio on each request. The legacy compatibility route 301s to the clean path.
+- Public URLs are clean static paths; the organisation GUID is resolved against Creatio on each request.
+- All validation messages are Portuguese (as requested on the Canideos review), including PAMA step 1 and
+  activity-editor rules; section heading icons use the same dark aligned treatment as Canideos.
+- PAMA attachments are optional (up to 5 files, 5 MB each, PDF/PNG/JPG/DOCX) and are forwarded directly to
+  `UsrAnnualPlanFile` after the plan is created — no local staging or outbox.
 - Turnstile is verified server-side on writes; bypass is configuration only.
-- Live Creatio validation still needs the colleague's credentials and the exact token path (the harvest redacted it).
+- The test requester e-mail is `pedro.isidoro@peaceful-evolution.com` in fixtures and e2e tests.
