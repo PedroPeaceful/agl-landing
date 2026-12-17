@@ -1,6 +1,8 @@
 import type { Config } from '../config.js';
 import {
 	CreatioError,
+	type AdhocRequestCreationResult,
+	type AdhocRequestInput,
 	type AnnualPlanCreationResult,
 	type AnnualPlanFileInput,
 	type AnnualPlanInput,
@@ -370,5 +372,36 @@ export class LiveCreatioGateway implements CreatioGateway {
 			mimeType: input.mimeType,
 			bytes: input.bytes
 		});
+	}
+
+	async createAdhocRequest(input: AdhocRequestInput): Promise<AdhocRequestCreationResult> {
+		if (!input.organizationId || !input.subject || !input.requesterEmail)
+			throw new CreatioError('Ad-hoc request payload is incomplete', 'adhoc_validation');
+		const payload = {
+			UsrSubject: input.subject,
+			UsrDescription: input.description,
+			UsrDesiredSupportStartDate: input.desiredSupportStartDate,
+			UsrDesiredSupportEndDate: input.desiredSupportEndDate,
+			UsrAssociationName: input.associationName,
+			UsrAssociationNIF: input.associationNif,
+			UsrCityCouncilRecipient: input.organizationId,
+			UsrRequesterName: input.requesterName,
+			UsrRequesterEmail: input.requesterEmail,
+			UsrRequesterPhone: input.requesterPhone,
+			UsrLogisticSupportRequested: input.logisticSupportRequested,
+			UsrRequestedAmount: input.requestedAmount
+		};
+		const result = await this.runProcess(
+			'UsrPAMACreateAdhocRequest',
+			[{ name: 'UsrAdHocRequest', value: JSON.stringify(payload) }],
+			['UsrCreatedAdHocRequest']
+		);
+		const createdRequest = asText(result.UsrCreatedAdHocRequest);
+		if (!createdRequest)
+			throw new CreatioError(
+				'The process ran but returned no ad-hoc request identifier.',
+				'missing_adhoc_id'
+			);
+		return { createdRequest };
 	}
 }

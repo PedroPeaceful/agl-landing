@@ -967,6 +967,11 @@ select.form-control {
 	margin-top: 0;
 }
 
+
+.field-half {
+	max-width: calc(50% - 8px);
+}
+
 @media (max-width: 900px) {
 	.field-grid-3 {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -976,6 +981,10 @@ select.form-control {
 @media (max-width: 768px) {
 	.field-grid-3 {
 		grid-template-columns: 1fr;
+	}
+
+	.field-half {
+		max-width: none;
 	}
 
 	.wizard-panel {

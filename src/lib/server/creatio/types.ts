@@ -74,6 +74,25 @@ export type AnnualPlanFileInput = {
 	bytes: Uint8Array;
 };
 
+export type AdhocRequestInput = {
+	organizationId: string;
+	subject: string;
+	description: string;
+	desiredSupportStartDate: string;
+	desiredSupportEndDate: string;
+	associationName: string;
+	associationNif: string;
+	requesterName: string;
+	requesterEmail: string;
+	requesterPhone: string;
+	logisticSupportRequested: string;
+	requestedAmount: number;
+};
+
+export type AdhocRequestCreationResult = {
+	createdRequest: string;
+};
+
 export interface CreatioGateway {
 	getOrganizationName(organizationId: string): Promise<string | null>;
 	getPamaOrganizationName(organizationId: string): Promise<string | null>;
@@ -84,6 +103,7 @@ export interface CreatioGateway {
 	uploadVaccinationFile(input: VaccinationFileInput): Promise<void>;
 	createAnnualPlan(input: AnnualPlanInput): Promise<AnnualPlanCreationResult>;
 	uploadAnnualPlanFile(input: AnnualPlanFileInput): Promise<void>;
+	createAdhocRequest(input: AdhocRequestInput): Promise<AdhocRequestCreationResult>;
 }
 
 export class CreatioError extends Error {

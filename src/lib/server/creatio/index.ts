@@ -5,6 +5,8 @@ import type { CreatioGateway } from './types.js';
 
 export { CreatioError } from './types.js';
 export type {
+	AdhocRequestCreationResult,
+	AdhocRequestInput,
 	AnnualPlanActivityInput,
 	AnnualPlanCreationResult,
 	AnnualPlanFileInput,

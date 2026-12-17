@@ -1,5 +1,7 @@
 import {
 	CreatioError,
+	type AdhocRequestCreationResult,
+	type AdhocRequestInput,
 	type AnnualPlanCreationResult,
 	type AnnualPlanFileInput,
 	type AnnualPlanInput,
@@ -39,6 +41,7 @@ export class FixtureCreatioGateway implements CreatioGateway {
 	readonly uploads: VaccinationFileInput[] = [];
 	readonly annualPlanSubmissions: AnnualPlanInput[] = [];
 	readonly annualPlanUploads: AnnualPlanFileInput[] = [];
+	readonly adhocSubmissions: AdhocRequestInput[] = [];
 
 	async getOrganizationName(organizationId: string) {
 		return organizationId.trim().toLowerCase() === TEST_ORG_GUID.toLowerCase() ? TEST_ORG_NAME : null;
@@ -87,5 +90,12 @@ export class FixtureCreatioGateway implements CreatioGateway {
 		if (!input.planId || !input.filename || input.bytes.length === 0)
 			throw new CreatioError('Invalid annual plan file payload', 'fixture_upload');
 		this.annualPlanUploads.push(input);
+	}
+
+	async createAdhocRequest(input: AdhocRequestInput): Promise<AdhocRequestCreationResult> {
+		if (!input.organizationId || !input.subject || !input.requesterEmail)
+			throw new CreatioError('Invalid ad-hoc request payload', 'fixture_validation');
+		this.adhocSubmissions.push(input);
+		return { createdRequest: `fixture-adhoc-${this.adhocSubmissions.length}` };
 	}
 }

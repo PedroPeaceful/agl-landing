@@ -351,3 +351,85 @@ describe('PAMA gateway contract', () => {
 		});
 	});
 });
+
+
+describe('PAMA ad-hoc request gateway contract', () => {
+	beforeEach(() => resetTokenCacheForTests());
+
+	const input = {
+		organizationId: TEST_ORG_GUID,
+		subject: 'Pedido de Teste',
+		description: 'Descrição do pedido',
+		desiredSupportStartDate: '2027-06-10T10:00:00',
+		desiredSupportEndDate: '2027-06-10T12:00:00',
+		associationName: 'Associação de Teste',
+		associationNif: '509442013',
+		requesterName: 'Pedro Isidoro',
+		requesterEmail: TEST_OWNER_EMAIL,
+		requesterPhone: '+351912345678',
+		logisticSupportRequested: 'Apoio logístico de teste',
+		requestedAmount: 1500
+	};
+
+	it('fixture gateway records the ad-hoc request with the testing email', async () => {
+		const gateway = new FixtureCreatioGateway();
+		const created = await gateway.createAdhocRequest(input);
+		expect(created.createdRequest).toBe('fixture-adhoc-1');
+		expect(gateway.adhocSubmissions).toHaveLength(1);
+		expect(gateway.adhocSubmissions[0].requesterEmail).toBe(TEST_OWNER_EMAIL);
+	});
+
+	it('live gateway calls UsrPAMACreateAdhocRequest with the UsrAdHocRequest JSON payload', async () => {
+		let body: Record<string, unknown> | undefined;
+		const fetchMock: typeof fetch = async (urlInput, init) => {
+			const url = typeof urlInput === 'string' ? urlInput : urlInput.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			if (url.includes('/ProcessEngineService.svc/RunProcess')) {
+				body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+				return json({
+					success: true,
+					resultParameterValues: { UsrCreatedAdHocRequest: 'adhoc-123' }
+				});
+			}
+			throw new Error(`unexpected ${url}`);
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		const created = await gateway.createAdhocRequest(input);
+		expect(created.createdRequest).toBe('adhoc-123');
+		expect(body?.schemaName).toBe('UsrPAMACreateAdhocRequest');
+		expect(body?.resultParameterNames).toEqual(['UsrCreatedAdHocRequest']);
+		const params = body?.parameterValues as Array<{ name: string; value: string }>;
+		expect(params).toHaveLength(1);
+		expect(params[0].name).toBe('UsrAdHocRequest');
+		const payload = JSON.parse(params[0].value) as Record<string, unknown>;
+		expect(payload).toEqual({
+			UsrSubject: 'Pedido de Teste',
+			UsrDescription: 'Descrição do pedido',
+			UsrDesiredSupportStartDate: '2027-06-10T10:00:00',
+			UsrDesiredSupportEndDate: '2027-06-10T12:00:00',
+			UsrAssociationName: 'Associação de Teste',
+			UsrAssociationNIF: '509442013',
+			UsrCityCouncilRecipient: TEST_ORG_GUID,
+			UsrRequesterName: 'Pedro Isidoro',
+			UsrRequesterEmail: TEST_OWNER_EMAIL,
+			UsrRequesterPhone: '+351912345678',
+			UsrLogisticSupportRequested: 'Apoio logístico de teste',
+			UsrRequestedAmount: 1500
+		});
+	});
+
+	it('live gateway rejects an empty ad-hoc creation result', async () => {
+		const fetchMock: typeof fetch = async (urlInput, init) => {
+			const url = typeof urlInput === 'string' ? urlInput : urlInput.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+			if (body.schemaName === 'UsrPAMACreateAdhocRequest')
+				return json({ success: true, resultParameterValues: {} });
+			throw new Error(`unexpected ${url}`);
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		await expect(gateway.createAdhocRequest(input)).rejects.toBeInstanceOf(CreatioError);
+	});
+});

@@ -7,10 +7,12 @@ One SvelteKit app on one Cloudflare Worker (`agl-landing`) with three vertical g
 - `/licenca-animal/[guid]/pedido` — Canideos pet registration (`src/routes/licenca-animal/[guid]/pedido/`)
 - `/movimento-associativo/[guid]/plano-anual` — PAMA annual activity plan two-step wizard
   (`src/routes/movimento-associativo/[guid]/plano-anual/`)
+- `/movimento-associativo/[guid]/pedido-extraordinario` — PAMA ad-hoc support request one-step form
+  (`src/routes/movimento-associativo/[guid]/pedido-extraordinario/`)
 - `/erro` — shared error page (R-26)
 - `/LandingPage` and `/LandingPage/LandingPage` — legacy 301 compatibility routes (R-01)
 
-Planned (not implemented yet): `movimento-associativo` ad-hoc request and calendar; `concursos-publicos`.
+Planned (not implemented yet): `movimento-associativo` public activities calendar; `concursos-publicos`.
 
 ## Request flow
 
@@ -18,7 +20,7 @@ Planned (not implemented yet): `movimento-associativo` ad-hoc request and calend
 2. Page `load` — checks GUID format, resolves the organisation name from Creatio, loads species/breed/sex lookups (if lookup fails it returns the R-04 error sentence and hides pet details).
 3. Form action — validates server-side (same rules/messages as the browser), verifies Turnstile, calls the
    gateway (`createPet` + vaccination upload for Canideos; `createAnnualPlan` + each plan attachment upload for
-   PAMA); any Creatio error redirects to `/erro`.
+   PAMA annual plan; `createAdhocRequest` for the ad-hoc request); any Creatio error redirects to `/erro`.
 4. `src/lib/server/config.ts` — `fixture` vs `live` mode; secrets stay server-side.
 
 ## Creatio gateway
@@ -26,7 +28,7 @@ Planned (not implemented yet): `movimento-associativo` ad-hoc request and calend
 `src/lib/server/creatio/` defines `CreatioGateway` with two implementations:
 
 - `FixtureCreatioGateway` — local development/tests; one test organisation (`557bb62a-a037-4bc6-9f7f-5ac11a2f7094`), fixture lookups, test e-mail `pedro.isidoro@peaceful-evolution.com`; records pet and annual-plan submissions/uploads in memory.
-- `LiveCreatioGateway` — OAuth client-credentials token mint/cache, OData reads (`UsrPetSpecies`, `UsrPetBreed`, `UsrPetSex` with `$select`/`$orderby`), processes (`UsrPetGetOrganizationName`, `UsrPetCreateWithLicence`, `UsrPAMAGetOrganizationName`, `UsrPAMACreateAnnualPlanAndActivities`) with one envelope interpreter, and `FileApiService/UploadFile` binary uploads (`UsrVaccinationRecordFile`, `UsrAnnualPlanFile`) with `Content-Range`/`Content-Disposition`.
+- `LiveCreatioGateway` — OAuth client-credentials token mint/cache, OData reads (`UsrPetSpecies`, `UsrPetBreed`, `UsrPetSex` with `$select`/`$orderby`), processes (`UsrPetGetOrganizationName`, `UsrPetCreateWithLicence`, `UsrPAMAGetOrganizationName`, `UsrPAMACreateAnnualPlanAndActivities`, `UsrPAMACreateAdhocRequest`) with one envelope interpreter, and `FileApiService/UploadFile` binary uploads (`UsrVaccinationRecordFile`, `UsrAnnualPlanFile`) with `Content-Range`/`Content-Disposition`.
 
 Live Dev Creatio was validated for both pages (OAuth, OData lookups, process calls, binary file uploads). Real
 Turnstile verification without bypass remains untested locally.
@@ -39,3 +41,5 @@ Turnstile verification without bypass remains untested locally.
 - `validation.ts` / `../pet-rules.ts` — Canideos shared client/server validation messages and rules.
 - `pama-validation.ts` / `../pama-rules.ts` — PAMA annual plan validation (header, activities, attachments),
   Portuguese messages, NIF/checksum and datetime helpers.
+- `adhoc-validation.ts` / `../pama-adhoc-rules.ts` — PAMA ad-hoc request validation (required fields, NIF,
+  e-mail, phone, start-after-today, end-order, positive amount) and payload mapping.

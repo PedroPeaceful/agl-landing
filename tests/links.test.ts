@@ -45,6 +45,21 @@ describe('clean public URLs (R-25)', () => {
 		expect(thrown?.location).toBe(`/movimento-associativo/${guid}/plano-anual`);
 	});
 
+	it('maps PAMA ad-hoc legacy URLs to the clean pedido-extraordinario path', async () => {
+		let thrown: { status?: number; location?: string } | undefined;
+		try {
+			await legacyRedirect(
+				new URL(
+					`https://example.test/LandingPage?OrganizationId=${guid}&ScreenName=PAMA_ADHOCREQUEST`
+				)
+			);
+		} catch (error) {
+			thrown = error as { status?: number; location?: string };
+		}
+		expect(thrown?.status).toBe(301);
+		expect(thrown?.location).toBe(`/movimento-associativo/${guid}/pedido-extraordinario`);
+	});
+
 	it('maps legacy URLs to the clean path with the GUID carried through', async () => {
 		let thrown: { status?: number; location?: string } | undefined;
 		try {

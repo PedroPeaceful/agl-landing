@@ -6,8 +6,9 @@ One SvelteKit + Svelte 5 app on Cloudflare Workers, containing the Landing Pages
 Implemented pages:
 
 ```
-/licenca-animal/{guid}/pedido                      Canideos pet registration
-/movimento-associativo/{guid}/plano-anual          PAMA annual activity plan (two-step wizard)
+/licenca-animal/{guid}/pedido                         Canideos pet registration
+/movimento-associativo/{guid}/plano-anual             PAMA annual activity plan (two-step wizard)
+/movimento-associativo/{guid}/pedido-extraordinario   PAMA ad-hoc support request
 ```
 
 The scope, URLs and 1-1 fidelity decisions come from [PLAN.html](../../docs/target/landing-page/PLAN.html) and
@@ -39,9 +40,10 @@ Open the clean static URLs directly:
 ```
 http://127.0.0.1:5173/licenca-animal/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/pedido
 http://127.0.0.1:5173/movimento-associativo/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/plano-anual
+http://127.0.0.1:5173/movimento-associativo/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/pedido-extraordinario
 ```
 
-The legacy URLs (`ScreenName=CANIDEOS_PETCREATE` / `PAMA_ACTIVITIES`) 301 to those clean paths.
+The legacy URLs (`ScreenName=CANIDEOS_PETCREATE` / `PAMA_ACTIVITIES` / `PAMA_ADHOCREQUEST`) 301 to those clean paths.
 
 ### Fixture vs live Creatio
 
@@ -57,8 +59,9 @@ The legacy URLs (`ScreenName=CANIDEOS_PETCREATE` / `PAMA_ACTIVITIES`) 301 to tho
 
 In live mode the gateway uses direct calls: OAuth token mint/cache, OData reads with structured parameters,
 `RunProcess` for `UsrPetGetOrganizationName` / `UsrPetCreateWithLicence` / `UsrPAMAGetOrganizationName` /
-`UsrPAMACreateAnnualPlanAndActivities`, and `FileApiService/UploadFile` with `Content-Range` for vaccination
-certificates and annual-plan attachments (`UsrVaccinationRecordFile`, `UsrAnnualPlanFile`).
+`UsrPAMACreateAnnualPlanAndActivities` / `UsrPAMACreateAdhocRequest`, and `FileApiService/UploadFile` with
+`Content-Range` for vaccination certificates and annual-plan attachments (`UsrVaccinationRecordFile`,
+`UsrAnnualPlanFile`).
 
 ## Commands
 
@@ -69,7 +72,7 @@ certificates and annual-plan attachments (`UsrVaccinationRecordFile`, `UsrAnnual
 | `pnpm dev:hosted` | Guarded hosted workspace preview (`docs/hosted-preview.md`) |
 | `pnpm check` | Type check |
 | `pnpm test` | Unit tests (Canideos + PAMA validation, clean URLs + legacy mapping, gateway contract) |
-| `pnpm test:e2e` | Playwright tests for Canideos and PAMA annual plan |
+| `pnpm test:e2e` | Playwright tests for Canideos, PAMA annual plan and PAMA ad-hoc request |
 | `pnpm build` | Build the Cloudflare Worker bundle |
 | `pnpm validate` | `check` + `test` + `build` |
 
@@ -77,8 +80,8 @@ certificates and annual-plan attachments (`UsrVaccinationRecordFile`, `UsrAnnual
 
 - No database, no R2 bucket, no outbox: writes go directly to Creatio; failures redirect to `/erro`.
 - Public URLs are clean static paths; the organisation GUID is resolved against Creatio on each request.
-- All validation messages are Portuguese (as requested on the Canideos review), including PAMA step 1 and
-  activity-editor rules; section heading icons use the same dark aligned treatment as Canideos.
+- All validation messages are Portuguese (as requested on the Canideos review), including PAMA annual plan
+  and ad-hoc rules; section heading icons use the same dark aligned treatment as Canideos.
 - PAMA attachments are optional (up to 5 files, 5 MB each, PDF/PNG/JPG/DOCX) and are forwarded directly to
   `UsrAnnualPlanFile` after the plan is created — no local staging or outbox.
 - Turnstile is verified server-side on writes; bypass is configuration only.
