@@ -17,6 +17,8 @@ import {
 type FetchLike = typeof fetch;
 type TokenCacheEntry = { token: string; expiresAt: number };
 
+// Workers' native fetch must not receive the gateway instance as its receiver.
+const defaultFetch: FetchLike = (input, init) => fetch(input, init);
 const tokenCache = new Map<string, TokenCacheEntry>();
 
 /** Test helper: clear the per-isolate token cache. */
@@ -61,7 +63,7 @@ export class LiveCreatioGateway implements CreatioGateway {
 	private readonly config: Config;
 	private readonly fetchImpl: FetchLike;
 
-	constructor(config: Config, fetchImpl: FetchLike = fetch) {
+	constructor(config: Config, fetchImpl: FetchLike = defaultFetch) {
 		this.config = config;
 		this.fetchImpl = fetchImpl;
 	}
