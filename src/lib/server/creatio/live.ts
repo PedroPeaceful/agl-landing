@@ -382,13 +382,19 @@ export class LiveCreatioGateway implements CreatioGateway {
 	): Promise<CalendarActivity[]> {
 		const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 		const date = /^\d{4}-\d{2}-\d{2}$/;
+		const statusGuids = this.config.pamaAcceptedStatusGuids;
 		if (
 			!uuid.test(organizationId) ||
-			!uuid.test(this.config.pamaAcceptedStatusGuid) ||
+			statusGuids.length === 0 ||
+			statusGuids.some((status) => !uuid.test(status)) ||
 			!date.test(startDate) ||
 			!date.test(endDate)
 		)
 			throw new CreatioError('Invalid calendar query parameters', 'calendar_validation');
+		const statusFilter =
+			statusGuids.length === 1
+				? `UsrParentPlan/UsrStatus/Id eq ${statusGuids[0]}`
+				: `(${statusGuids.map((status) => `UsrParentPlan/UsrStatus/Id eq ${status}`).join(' or ')})`;
 		const token = await this.getToken();
 		const url = new URL(`${this.config.creatioDataUrl}/0/odata/UsrAnnualPlanActivity`);
 		url.searchParams.set(
@@ -401,7 +407,7 @@ export class LiveCreatioGateway implements CreatioGateway {
 		);
 		url.searchParams.set(
 			'$filter',
-			`UsrParentPlan/UsrCityCouncilRecipient/Id eq ${organizationId} and UsrParentPlan/UsrStatus/Id eq ${this.config.pamaAcceptedStatusGuid} and UsrPlannedStartDate le ${endDate}T00:00:00Z and UsrPlannedEndDate ge ${startDate}T00:00:00Z`
+			`UsrParentPlan/UsrCityCouncilRecipient/Id eq ${organizationId} and ${statusFilter} and UsrPlannedStartDate le ${endDate}T00:00:00Z and UsrPlannedEndDate ge ${startDate}T00:00:00Z`
 		);
 		let response: Response;
 		try {

@@ -59,7 +59,7 @@ The legacy URLs (`ScreenName=CANIDEOS_PETCREATE` / `PAMA_ACTIVITIES` / `PAMA_ADH
 | `CREATIO_CLIENT_ID`, `CREATIO_CLIENT_SECRET` | Creatio OAuth client-credentials pair (live) |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile keys when not bypassed |
 | `TURNSTILE_BYPASS` | Local-only backdoor; default `false`, `.dev.vars` sets `true` for fixture dev |
-| `PAMA_ACCEPTED_STATUS_GUID` | Accepted annual-plan status GUID in Creatio (varies per environment; Dev currently uses `9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3` = "Revisto"; plan default `8e2962c8-a919-46cf-a7fd-0c29c5e531c7` = "Aprovado") |
+| `PAMA_ACCEPTED_STATUS_GUID` | Annual-plan status GUIDs the public calendar publishes, as one GUID or a comma-separated list (varies per environment; plan default `8e2962c8-a919-46cf-a7fd-0c29c5e531c7` = "Aprovado"; Dev tenant adds `9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3` = "Revisto") |
 
 In live mode the gateway uses direct calls: OAuth token mint/cache, OData reads with structured parameters,
 `RunProcess` for `UsrPetGetOrganizationName` / `UsrPetCreateWithLicence` / `UsrPAMAGetOrganizationName` /

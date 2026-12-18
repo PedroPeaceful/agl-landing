@@ -14,7 +14,8 @@ const config: Config = {
 	turnstileSiteKey: '',
 	turnstileSecretKey: '',
 	turnstileBypass: false,
-	pamaAcceptedStatusGuid: '8e2962c8-a919-46cf-a7fd-0c29c5e531c7'
+	pamaAcceptedStatusGuid: '8e2962c8-a919-46cf-a7fd-0c29c5e531c7',
+	pamaAcceptedStatusGuids: ['8e2962c8-a919-46cf-a7fd-0c29c5e531c7']
 };
 
 const json = (body: unknown, status = 200) =>
@@ -516,6 +517,33 @@ describe('PAMA public calendar gateway contract', () => {
 		);
 		expect(requestedUrl?.searchParams.get('$filter')).toBe(
 			`UsrParentPlan/UsrCityCouncilRecipient/Id eq ${TEST_ORG_GUID} and UsrParentPlan/UsrStatus/Id eq 8e2962c8-a919-46cf-a7fd-0c29c5e531c7 and UsrPlannedStartDate le 2027-01-11T00:00:00Z and UsrPlannedEndDate ge 2026-11-24T00:00:00Z`
+		);
+	});
+
+	it('live gateway ORs every accepted status when several are configured', async () => {
+		let requestedUrl: URL | undefined;
+		const fetchMock: typeof fetch = async (input) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			if (url.includes('/0/odata/UsrAnnualPlanActivity')) {
+				requestedUrl = new URL(url);
+				return json({ value: [] });
+			}
+			throw new Error(`unexpected ${url}`);
+		};
+		const multiConfig = {
+			...config,
+			pamaAcceptedStatusGuid: '8e2962c8-a919-46cf-a7fd-0c29c5e531c7',
+			pamaAcceptedStatusGuids: [
+				'8e2962c8-a919-46cf-a7fd-0c29c5e531c7',
+				'9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3'
+			]
+		};
+		const gateway = new LiveCreatioGateway(multiConfig, fetchMock);
+		await gateway.listCalendarActivities(TEST_ORG_GUID, '2026-12-01', '2026-12-31');
+		expect(requestedUrl?.searchParams.get('$filter')).toBe(
+			`UsrParentPlan/UsrCityCouncilRecipient/Id eq ${TEST_ORG_GUID} and (UsrParentPlan/UsrStatus/Id eq 8e2962c8-a919-46cf-a7fd-0c29c5e531c7 or UsrParentPlan/UsrStatus/Id eq 9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3) and UsrPlannedStartDate le 2026-12-31T00:00:00Z and UsrPlannedEndDate ge 2026-12-01T00:00:00Z`
 		);
 	});
 

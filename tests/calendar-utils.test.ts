@@ -137,4 +137,23 @@ describe('calendar window and helpers', () => {
 			readConfig({ CREATIO_MODE: 'fixture', PAMA_ACCEPTED_STATUS_GUID: 'not-a-guid' })
 		).toThrow();
 	});
+
+	it('accepts a comma-separated list of accepted status GUIDs', () => {
+		const config = readConfig({
+			CREATIO_MODE: 'fixture',
+			PAMA_ACCEPTED_STATUS_GUID:
+				'8e2962c8-a919-46cf-a7fd-0c29c5e531c7, 9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3'
+		});
+		expect(config.pamaAcceptedStatusGuids).toEqual([
+			'8e2962c8-a919-46cf-a7fd-0c29c5e531c7',
+			'9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3'
+		]);
+		expect(config.pamaAcceptedStatusGuid).toBe('8e2962c8-a919-46cf-a7fd-0c29c5e531c7');
+		expect(() =>
+			readConfig({
+				CREATIO_MODE: 'fixture',
+				PAMA_ACCEPTED_STATUS_GUID: '8e2962c8-a919-46cf-a7fd-0c29c5e531c7,oops'
+			})
+		).toThrow();
+	});
 });
