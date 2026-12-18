@@ -13,6 +13,22 @@ export type CalendarActivity = {
 
 export type AssociationOption = { planId: string; associationName: string };
 
+const ASSOCIATION_FILTER_LABELS = {
+	'pt-PT': { empty: 'Todas as Associações', all: (count: number) => `Todas (${count})` },
+	en: { empty: 'All associations', all: (count: number) => `All (${count})` }
+} as const;
+
+/**
+ * Label for the association dropdown trigger: the plain "all associations" text while the
+ * filter has nothing to offer, otherwise "all" plus how many associations are available.
+ */
+export function associationFilterLabel(associationCount: number, language = 'pt-PT'): string {
+	const pack = (language || 'pt-PT').toLowerCase().startsWith('en')
+		? ASSOCIATION_FILTER_LABELS.en
+		: ASSOCIATION_FILTER_LABELS['pt-PT'];
+	return associationCount > 0 ? pack.all(associationCount) : pack.empty;
+}
+
 export type AssociationColors = { backgroundColor: string; textColor: string };
 
 function hashString(value: string) {

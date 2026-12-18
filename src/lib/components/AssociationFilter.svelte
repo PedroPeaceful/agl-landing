@@ -1,18 +1,20 @@
 <script lang="ts">
 	import { Check, ChevronDown, X } from '@lucide/svelte';
 	import { tick } from 'svelte';
-	import type { AssociationOption } from '#lib/calendar-utils.js';
+	import { associationFilterLabel, type AssociationOption } from '#lib/calendar-utils.js';
 
 	let {
 		options,
 		selectedIds,
 		onChange,
-		disabled = false
+		disabled = false,
+		language = 'pt-PT'
 	}: {
 		options: AssociationOption[];
 		selectedIds: string[];
 		onChange: (ids: string[]) => void;
 		disabled?: boolean;
+		language?: string;
 	} = $props();
 
 	let root = $state<HTMLDivElement | undefined>();
@@ -23,6 +25,12 @@
 	const selectedOptions = $derived(
 		options.filter((option) => selectedIds.includes(option.planId))
 	);
+
+	// One association may own several plans; the label counts associations, not plans.
+	const associationCount = $derived(
+		new Set(options.map((option) => option.associationName)).size
+	);
+	const allLabel = $derived(associationFilterLabel(associationCount, language));
 
 	function normalize(value: string) {
 		return value
@@ -101,7 +109,7 @@
 	>
 		<div class="assoc-value">
 			{#if selectedOptions.length === 0}
-				<span class="assoc-placeholder">Todas as Associações</span>
+				<span class="assoc-placeholder">{allLabel}</span>
 			{:else}
 				{#each selectedOptions as option (option.planId)}
 					<span class="assoc-chip">

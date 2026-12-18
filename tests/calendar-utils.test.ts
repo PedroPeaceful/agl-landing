@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	associationFilterLabel,
 	buildAssociations,
 	currentMonthInLisbon,
 	filterActivitiesByAssociations,
@@ -161,5 +162,12 @@ describe('calendar window and helpers', () => {
 				PAMA_ACCEPTED_STATUS_GUID: '8e2962c8-a919-46cf-a7fd-0c29c5e531c7,oops'
 			})
 		).toThrow();
+	});
+
+	it('labels the association filter as a plain placeholder or as a count', () => {
+		expect(associationFilterLabel(0)).toBe('Todas as Associações');
+		expect(associationFilterLabel(5)).toBe('Todas (5)');
+		expect(associationFilterLabel(0, 'en-GB')).toBe('All associations');
+		expect(associationFilterLabel(5, 'en-GB')).toBe('All (5)');
 	});
 });
