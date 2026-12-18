@@ -15,11 +15,18 @@ export type {
 	LookupItem,
 	PetCreationResult,
 	PetRegistrationInput,
+	TenderListItem,
+	TenderListResult,
 	UploadedPhoto,
 	VaccinationFileInput
 } from './types.js';
 export { TEST_ORG_GUID, TEST_ORG_NAME, TEST_OWNER_EMAIL } from './fixtures.js';
 
 export function createGateway(config: Config): CreatioGateway {
-	return config.mode === 'fixture' ? new FixtureCreatioGateway() : new LiveCreatioGateway(config);
+	return config.mode === 'fixture'
+		? new FixtureCreatioGateway({
+				statusColors: config.ptpStatusColors,
+				categoryColors: config.ptpCategoryColors
+			})
+		: new LiveCreatioGateway(config);
 }

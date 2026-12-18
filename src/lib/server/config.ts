@@ -1,3 +1,10 @@
+import {
+	DEFAULT_PTP_CATEGORY_COLOR_CODES,
+	DEFAULT_PTP_STATUS_COLOR_CODES,
+	parsePtpColorMap,
+	type PtpColor
+} from '../ptp-utils.js';
+
 export type RuntimeEnv = Partial<{
 	APP_ENV: string;
 	CREATIO_MODE: string;
@@ -10,6 +17,10 @@ export type RuntimeEnv = Partial<{
 	TURNSTILE_SECRET_KEY: string;
 	TURNSTILE_BYPASS: string;
 	PAMA_ACCEPTED_STATUS_GUID: string;
+	PTP_DRAFT_STATUS_GUID: string;
+	PTP_PUBLISHED_STATUS_GUID: string;
+	PTP_STATUS_COLOR_CODES: string;
+	PTP_CATEGORY_COLOR_CODES: string;
 }>;
 
 export type Config = {
@@ -24,12 +35,18 @@ export type Config = {
 	turnstileBypass: boolean;
 	pamaAcceptedStatusGuid: string;
 	pamaAcceptedStatusGuids: string[];
+	ptpDraftStatusGuid: string;
+	ptpPublishedStatusGuid: string;
+	ptpStatusColors: Record<string, PtpColor>;
+	ptpCategoryColors: Record<string, PtpColor>;
 };
 
 export const DEFAULT_PAMA_ACCEPTED_STATUS_GUID = '8e2962c8-a919-46cf-a7fd-0c29c5e531c7';
+export const DEFAULT_PTP_DRAFT_STATUS_GUID = '7e64ae73-ce3e-4024-a74e-82bcc1bad04b';
+export const DEFAULT_PTP_PUBLISHED_STATUS_GUID = '65f01e85-69cb-43be-84c6-11016615cc83';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-	const clean = (value: string | undefined) => (value ?? '').trim();
+const clean = (value: string | undefined) => (value ?? '').trim();
 
 function httpUrl(value: string, name: string) {
 	let url: URL;
@@ -67,7 +84,16 @@ export function readConfig(env: RuntimeEnv, development = false): Config {
 		turnstileSecretKey: clean(env.TURNSTILE_SECRET_KEY),
 		turnstileBypass: clean(env.TURNSTILE_BYPASS).toLowerCase() === 'true',
 		pamaAcceptedStatusGuid: acceptedStatusGuids[0],
-		pamaAcceptedStatusGuids: acceptedStatusGuids
+		pamaAcceptedStatusGuids: acceptedStatusGuids,
+		ptpDraftStatusGuid: clean(env.PTP_DRAFT_STATUS_GUID) || DEFAULT_PTP_DRAFT_STATUS_GUID,
+		ptpPublishedStatusGuid:
+			clean(env.PTP_PUBLISHED_STATUS_GUID) || DEFAULT_PTP_PUBLISHED_STATUS_GUID,
+		ptpStatusColors: parsePtpColorMap(
+			clean(env.PTP_STATUS_COLOR_CODES) || DEFAULT_PTP_STATUS_COLOR_CODES
+		),
+		ptpCategoryColors: parsePtpColorMap(
+			clean(env.PTP_CATEGORY_COLOR_CODES) || DEFAULT_PTP_CATEGORY_COLOR_CODES
+		)
 	};
 
 	if (rawMode === 'live') {
@@ -91,6 +117,10 @@ export function readConfig(env: RuntimeEnv, development = false): Config {
 		throw new Error(
 			'PAMA_ACCEPTED_STATUS_GUID must be a GUID or a comma-separated list of GUIDs'
 		);
+	if (!UUID_RE.test(config.ptpDraftStatusGuid))
+		throw new Error('PTP_DRAFT_STATUS_GUID must be a GUID');
+	if (!UUID_RE.test(config.ptpPublishedStatusGuid))
+		throw new Error('PTP_PUBLISHED_STATUS_GUID must be a GUID');
 
 	return config;
 }

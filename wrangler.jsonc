@@ -20,7 +20,11 @@
 	"vars": {
 		"APP_ENV": "production",
 		"TURNSTILE_SITE_KEY": "",
-		"PAMA_ACCEPTED_STATUS_GUID": "8e2962c8-a919-46cf-a7fd-0c29c5e531c7"
+		"PAMA_ACCEPTED_STATUS_GUID": "8e2962c8-a919-46cf-a7fd-0c29c5e531c7",
+		"PTP_DRAFT_STATUS_GUID": "7e64ae73-ce3e-4024-a74e-82bcc1bad04b",
+		"PTP_PUBLISHED_STATUS_GUID": "65f01e85-69cb-43be-84c6-11016615cc83",
+		"PTP_STATUS_COLOR_CODES": "1dcc46ce-bc24-45d6-8c6c-e3f81ed90803:teal; 65f01e85-69cb-43be-84c6-11016615cc83:blue; bf100fdb-940e-4544-a0f9-f1ff613a14d6:yellow; d0ad30c4-ef88-4b7c-ac9e-58c92615f702:red",
+		"PTP_CATEGORY_COLOR_CODES": "2e961888-71f0-41e4-aa07-90f33e776ed5:indigo; 6d033c48-c916-4b94-b871-4e68c55f0561:orange; a0b9ba1e-2278-4f2f-bca2-83bdbf5cd750:violet"
 	},
 	"secrets": {
 		"required": [

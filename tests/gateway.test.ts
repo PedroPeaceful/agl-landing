@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach } from 'vitest';
 import { FixtureCreatioGateway, TEST_ORG_GUID, TEST_ORG_NAME, TEST_OWNER_EMAIL } from '../src/lib/server/creatio/fixtures.js';
 import { LiveCreatioGateway, resetTokenCacheForTests } from '../src/lib/server/creatio/live.js';
 import { CreatioError } from '../src/lib/server/creatio/types.js';
+import { DEFAULT_PTP_DRAFT_STATUS_GUID } from '../src/lib/server/config.js';
 import type { Config } from '../src/lib/server/config.js';
 
 const config: Config = {
@@ -15,7 +16,16 @@ const config: Config = {
 	turnstileSecretKey: '',
 	turnstileBypass: false,
 	pamaAcceptedStatusGuid: '8e2962c8-a919-46cf-a7fd-0c29c5e531c7',
-	pamaAcceptedStatusGuids: ['8e2962c8-a919-46cf-a7fd-0c29c5e531c7']
+	pamaAcceptedStatusGuids: ['8e2962c8-a919-46cf-a7fd-0c29c5e531c7'],
+	ptpDraftStatusGuid: '7e64ae73-ce3e-4024-a74e-82bcc1bad04b',
+	ptpPublishedStatusGuid: '65f01e85-69cb-43be-84c6-11016615cc83',
+	ptpStatusColors: {
+		'65f01e85-69cb-43be-84c6-11016615cc83': 'blue',
+		'bf100fdb-940e-4544-a0f9-f1ff613a14d6': 'yellow'
+	},
+	ptpCategoryColors: {
+		'6d033c48-c916-4b94-b871-4e68c55f0561': 'orange'
+	}
 };
 
 const json = (body: unknown, status = 200) =>
@@ -560,5 +570,113 @@ describe('PAMA public calendar gateway contract', () => {
 		await expect(gateway.listCalendarActivities(TEST_ORG_GUID, 'bad', '2027-01-11')).rejects.toBeInstanceOf(
 			CreatioError
 		);
+	});
+});
+
+
+describe('PTP tender catalogue gateway contract', () => {
+	beforeEach(() => resetTokenCacheForTests());
+
+	it('fixture gateway excludes drafts, orders by reference desc and paginates', async () => {
+		const gateway = new FixtureCreatioGateway();
+		const page1 = await gateway.listTenders(TEST_ORG_GUID, 0, 10);
+		expect(page1.totalCount).toBe(11);
+		expect(page1.items).toHaveLength(10);
+		expect(page1.items[0].referenceNumber).toBe('Ref_Num_00011');
+		expect(page1.items.map((item) => item.referenceNumber)).not.toContain('Ref_Num_00012');
+		expect(page1.items.some((item) => item.title.includes('Rascunho'))).toBe(false);
+		expect(page1.items[0].statusColor).toBe('blue');
+		expect(page1.items[0].categoryColor).toBe('orange');
+		const page2 = await gateway.listTenders(TEST_ORG_GUID, 10, 10);
+		expect(page2.totalCount).toBe(11);
+		expect(page2.items).toHaveLength(1);
+		expect(page2.items[0].referenceNumber).toBe('Ref_Num_00001');
+		expect(gateway.tenderRequests).toEqual([
+			{ organizationId: TEST_ORG_GUID, start: 0, pageSize: 10 },
+			{ organizationId: TEST_ORG_GUID, start: 10, pageSize: 10 }
+		]);
+		expect(await gateway.listTenders('22222222-2222-4222-8222-222222222222', 0, 10)).toEqual({
+			totalCount: 0,
+			items: []
+		});
+	});
+
+	it('live gateway calls the draft-excluding OData catalogue query and maps colours', async () => {
+		let requestedUrl: URL | undefined;
+		const fetchMock: typeof fetch = async (input, init) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			if (url.includes('/0/odata/UsrPublicTenderProcurement')) {
+				requestedUrl = new URL(url);
+				expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer token-1');
+				return json({
+					'@odata.count': 20,
+					value: [
+						{
+							Id: 'tender-1',
+							UsrTenderReferenceNumber: 'Ref_Num_00051',
+							UsrTitle: 'Novo Teste RG',
+							UsrDescription: 'Novo Teste RG',
+							UsrSubmissionDeadline: '2026-11-30T00:00:00Z',
+							UsrStatusId: 'bf100fdb-940e-4544-a0f9-f1ff613a14d6',
+							UsrProcurementCategoryId: '6d033c48-c916-4b94-b871-4e68c55f0561',
+							UsrStatus: { Name: 'Em Análise' },
+							UsrProcurementCategory: { Name: 'Construção' }
+						}
+					]
+				});
+			}
+			throw new Error(`unexpected ${url}`);
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		const result = await gateway.listTenders(TEST_ORG_GUID, 10, 10);
+		expect(result.totalCount).toBe(20);
+		expect(result.items).toEqual([
+			{
+				id: 'tender-1',
+				referenceNumber: 'Ref_Num_00051',
+				statusId: 'bf100fdb-940e-4544-a0f9-f1ff613a14d6',
+				statusName: 'Em Análise',
+				statusColor: 'yellow',
+				categoryId: '6d033c48-c916-4b94-b871-4e68c55f0561',
+				categoryName: 'Construção',
+				categoryColor: 'orange',
+				title: 'Novo Teste RG',
+				description: 'Novo Teste RG',
+				deadline: '2026-11-30T00:00:00Z'
+			}
+		]);
+		expect(requestedUrl?.pathname).toBe('/0/odata/UsrPublicTenderProcurement');
+		expect(requestedUrl?.searchParams.get('$top')).toBe('10');
+		expect(requestedUrl?.searchParams.get('$skip')).toBe('10');
+		expect(requestedUrl?.searchParams.get('$count')).toBe('true');
+		expect(requestedUrl?.searchParams.get('$expand')).toBe(
+			'UsrStatus($select=Name),UsrProcurementCategory($select=Name)'
+		);
+		expect(requestedUrl?.searchParams.get('$orderby')).toBe('UsrTenderReferenceNumber desc');
+		expect(requestedUrl?.searchParams.get('$select')).toBe(
+			'Id,UsrTenderReferenceNumber,UsrTitle,UsrDescription,UsrSubmissionDeadline,UsrStatusId,UsrProcurementCategoryId'
+		);
+		expect(requestedUrl?.searchParams.get('$filter')).toBe(
+			`UsrStatus/Id ne ${DEFAULT_PTP_DRAFT_STATUS_GUID} and UsrOrganization/Id eq ${TEST_ORG_GUID}`
+		);
+	});
+
+	it('live gateway rejects invalid tender query parameters and surfaces OData errors', async () => {
+		let calls = 0;
+		const fetchMock: typeof fetch = async (input) => {
+			calls += 1;
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			return json({ error: { message: 'OData failure' } });
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		await expect(gateway.listTenders('bad', 0, 10)).rejects.toBeInstanceOf(CreatioError);
+		await expect(gateway.listTenders(TEST_ORG_GUID, -1, 10)).rejects.toBeInstanceOf(CreatioError);
+		await expect(gateway.listTenders(TEST_ORG_GUID, 0, 0)).rejects.toBeInstanceOf(CreatioError);
+		expect(calls).toBe(0);
+		await expect(gateway.listTenders(TEST_ORG_GUID, 0, 10)).rejects.toBeInstanceOf(CreatioError);
 	});
 });

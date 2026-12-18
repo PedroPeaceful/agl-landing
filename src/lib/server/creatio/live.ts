@@ -1,5 +1,6 @@
 import type { Config } from '../config.js';
 import type { CalendarActivity } from '../../calendar-utils.js';
+import { resolvePtpColor } from '../../ptp-utils.js';
 import {
 	CreatioError,
 	type AdhocRequestCreationResult,
@@ -11,6 +12,8 @@ import {
 	type LookupItem,
 	type PetCreationResult,
 	type PetRegistrationInput,
+	type TenderListItem,
+	type TenderListResult,
 	type VaccinationFileInput
 } from './types.js';
 
@@ -375,6 +378,113 @@ export class LiveCreatioGateway implements CreatioGateway {
 			mimeType: input.mimeType,
 			bytes: input.bytes
 		});
+	}
+
+	async listTenders(
+		organizationId: string,
+		start: number,
+		pageSize = 10
+	): Promise<TenderListResult> {
+		const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		if (
+			!uuid.test(organizationId) ||
+			!uuid.test(this.config.ptpDraftStatusGuid) ||
+			!Number.isInteger(start) ||
+			start < 0 ||
+			!Number.isInteger(pageSize) ||
+			pageSize <= 0 ||
+			pageSize > 50
+		)
+			throw new CreatioError('Invalid tender query parameters', 'tender_validation');
+		const token = await this.getToken();
+		const url = new URL(`${this.config.creatioDataUrl}/0/odata/UsrPublicTenderProcurement`);
+		url.searchParams.set('$top', String(pageSize));
+		url.searchParams.set('$skip', String(start));
+		url.searchParams.set(
+			'$filter',
+			`UsrStatus/Id ne ${this.config.ptpDraftStatusGuid} and UsrOrganization/Id eq ${organizationId}`
+		);
+		url.searchParams.set('$count', 'true');
+		url.searchParams.set('$expand', 'UsrStatus($select=Name),UsrProcurementCategory($select=Name)');
+		url.searchParams.set('$orderby', 'UsrTenderReferenceNumber desc');
+		url.searchParams.set(
+			'$select',
+			'Id,UsrTenderReferenceNumber,UsrTitle,UsrDescription,UsrSubmissionDeadline,UsrStatusId,UsrProcurementCategoryId'
+		);
+		let response: Response;
+		try {
+			response = await this.fetchImpl(url.toString(), {
+				method: 'GET',
+				headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+			});
+		} catch {
+			throw new CreatioError(
+				'Could not reach Creatio OData UsrPublicTenderProcurement',
+				'odata_network'
+			);
+		}
+		const text = await response.text();
+		if (!response.ok)
+			throw new CreatioError(
+				`Creatio OData UsrPublicTenderProcurement returned HTTP ${response.status}`,
+				'odata_http'
+			);
+		let data: Record<string, unknown>;
+		try {
+			data = JSON.parse(text) as Record<string, unknown>;
+		} catch {
+			throw new CreatioError(
+				'Creatio OData UsrPublicTenderProcurement returned invalid JSON',
+				'odata_parse'
+			);
+		}
+		if (data.error)
+			throw new CreatioError(
+				'Creatio OData UsrPublicTenderProcurement returned an error',
+				'odata_error'
+			);
+		const values = data.value;
+		if (!Array.isArray(values))
+			throw new CreatioError(
+				'Creatio OData UsrPublicTenderProcurement returned no value array',
+				'odata_shape'
+			);
+		const totalRaw = data['@odata.count'] ?? data.odata_count;
+		const totalCount = Number(totalRaw);
+		if (!Number.isFinite(totalCount) || totalCount < 0)
+			throw new CreatioError(
+				'Creatio OData UsrPublicTenderProcurement returned no count',
+				'odata_shape'
+			);
+		const items: TenderListItem[] = values
+			.map((value) => {
+				const row = (value ?? {}) as Record<string, unknown>;
+				const statusRaw = row.UsrStatus;
+				const categoryRaw = row.UsrProcurementCategory;
+				const status = (Array.isArray(statusRaw) ? statusRaw[0] : statusRaw) as
+					| Record<string, unknown>
+					| undefined;
+				const category = (Array.isArray(categoryRaw) ? categoryRaw[0] : categoryRaw) as
+					| Record<string, unknown>
+					| undefined;
+				const statusId = asText(row.UsrStatusId ?? status?.Id);
+				const categoryId = asText(row.UsrProcurementCategoryId ?? category?.Id);
+				return {
+					id: asText(row.Id),
+					referenceNumber: asText(row.UsrTenderReferenceNumber),
+					statusId,
+					statusName: asText(status?.Name ?? row.UsrStatusName),
+					statusColor: resolvePtpColor(this.config.ptpStatusColors, statusId),
+					categoryId,
+					categoryName: asText(category?.Name ?? row.UsrProcurementCategoryName),
+					categoryColor: resolvePtpColor(this.config.ptpCategoryColors, categoryId),
+					title: asText(row.UsrTitle),
+					description: asText(row.UsrDescription),
+					deadline: asText(row.UsrSubmissionDeadline)
+				};
+			})
+			.filter((item) => item.id !== '');
+		return { totalCount, items };
 	}
 
 	async listCalendarActivities(

@@ -1,4 +1,5 @@
 import type { CalendarActivity } from '../../calendar-utils.js';
+import type { PtpColor } from '../../ptp-utils.js';
 
 export type LookupItem = { id: string; name: string };
 
@@ -95,6 +96,25 @@ export type AdhocRequestCreationResult = {
 	createdRequest: string;
 };
 
+export type TenderListItem = {
+	id: string;
+	referenceNumber: string;
+	statusId: string;
+	statusName: string;
+	statusColor: PtpColor;
+	categoryId: string;
+	categoryName: string;
+	categoryColor: PtpColor;
+	title: string;
+	description: string;
+	deadline: string;
+};
+
+export type TenderListResult = {
+	totalCount: number;
+	items: TenderListItem[];
+};
+
 export interface CreatioGateway {
 	getOrganizationName(organizationId: string): Promise<string | null>;
 	getPamaOrganizationName(organizationId: string): Promise<string | null>;
@@ -111,6 +131,7 @@ export interface CreatioGateway {
 		startDate: string,
 		endDate: string
 	): Promise<CalendarActivity[]>;
+	listTenders(organizationId: string, start: number, pageSize?: number): Promise<TenderListResult>;
 }
 
 export class CreatioError extends Error {

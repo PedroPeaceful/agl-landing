@@ -15,7 +15,7 @@ test('PAMA public calendar: banner, filter, events and detail popup', async ({ p
 		page.getByText('Consulte o planeamento estratégico das associações locais.')
 	).toBeVisible();
 	await expect(page.locator('img.calendar-banner')).toBeVisible();
-	await expect(page.locator('.assoc-placeholder')).toHaveText('Todas as Associações');
+	await expect(page.locator('.assoc-placeholder')).toHaveText('Todas (2)');
 	await page.waitForSelector('html[data-calendar-ready="true"]');
 	await expect(page.locator('.fc-toolbar-title')).toBeVisible();
 	await expect(page.locator('.fc-event').first()).toBeVisible();

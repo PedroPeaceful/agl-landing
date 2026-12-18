@@ -1,10 +1,10 @@
-# Validation — Landing Pages (Canideos + PAMA annual plan + ad-hoc request + calendar)
+# Validation — Landing Pages (Canideos + PAMA + PTP catalogue)
 
 | Check | Command | What it covers |
 | --- | --- | --- |
 | Types + Svelte | `pnpm check` | `wrangler types --check`, SvelteKit sync, svelte-check |
-| Unit tests | `pnpm test` | Canideos validation and PAMA validation (annual plan + ad-hoc request), calendar colour fixtures/window/filter, clean URLs + legacy mapping, fixture gateway, live gateway wire contracts, clean URLs + legacy mapping, fixture gateway, live gateway wire contract for pets and annual plans |
-| Browser tests | `pnpm test:e2e` | Canideos + PAMA annual plan + ad-hoc + public calendar render, Portuguese client validation, wizard activity add/list, calendar events/popup/filter, successful fixture submissions with `pedro.isidoro@peaceful-evolution.com`, legacy 301s to clean paths, unknown organisation → error page |
+| Unit tests | `pnpm test` | Canideos/PAMA/PTP validation rules, calendar colour fixtures/window/filter, PTP colour maps/deadlines/paging, clean URLs + legacy mapping, fixture gateway, live gateway wire contracts (mocked fetch) |
+| Browser tests | `pnpm test:e2e` | Canideos + PAMA + PTP catalogue render, Portuguese client validation, wizard activity add/list, calendar events/popup/filter, PTP table/mobile cards/pagination/draft exclusion, successful fixture submissions with `pedro.isidoro@peaceful-evolution.com`, legacy 301s to clean paths, unknown organisation → error page |
 | Build | `pnpm build` | Cloudflare Worker build (adapter-cloudflare) |
 | All of the above | `pnpm validate` | `check` + `test` + `build` |
 
@@ -24,6 +24,11 @@ Validated manually against Dev Creatio using `pedro.isidoro@peaceful-evolution.c
   `Mercado de Natal` activities (accepted status `9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3` = "Revisto" in Dev). The
   event colour matched the as-is fixture (`#5F86CE` background) and the popup dates are formatted in pt-PT.
   Month paging and the association filter were verified in the browser against live data.
+- PTP tender catalogue: live Dev OData read for Câmara Municipal do Barreiro returned 20 non-draft tenders
+  (reference desc, 10 per page); status/category badge colours matched the deployed page
+  (`Em Análise` yellow, `Construção` orange, `Publicado` blue, `Fornecedores` violet, `Adjudicado` teal);
+  pagination page 2 (`?start=10`, `11 a 20 de 20 itens`) and mobile cards (10 cards, Portuguese labels,
+  `Ver concurso`) were verified in the browser.
 - Real Turnstile verification without bypass remains untested; local runs use `TURNSTILE_BYPASS=true`.
 - Real e-mail delivery/acknowledgement remains Creatio-side and untested here.
 - Note on Dev data: submitting from a live preview creates real records in Dev Creatio.
