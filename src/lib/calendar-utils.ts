@@ -151,17 +151,19 @@ export function isValidIsoDate(value: string) {
 }
 
 /**
- * Association options for the calendar filter. Only associations whose annual plan has
- * reached the published status are offered, so unreviewed plans never appear in the dropdown.
+ * Association options for the calendar filter. Only associations whose annual plan is in a
+ * published status are offered, so unreviewed plans never appear in the dropdown.
  */
 export function buildAssociations(
 	activities: CalendarActivity[],
-	publishedStatusId: string
+	publishedStatusIds: string[]
 ): AssociationOption[] {
-	const published = (publishedStatusId ?? '').trim().toLowerCase();
+	const published = new Set(
+		(publishedStatusIds ?? []).map((value) => (value ?? '').trim().toLowerCase()).filter(Boolean)
+	);
 	const seen = new Map<string, string>();
 	for (const activity of activities) {
-		if (published !== '' && (activity.planStatusId ?? '').trim().toLowerCase() !== published)
+		if (published.size > 0 && !published.has((activity.planStatusId ?? '').trim().toLowerCase()))
 			continue;
 		const key = activity.planId || activity.associationName;
 		if (!seen.has(key)) seen.set(key, activity.associationName);

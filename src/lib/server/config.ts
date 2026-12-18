@@ -10,7 +10,6 @@ export type RuntimeEnv = Partial<{
 	TURNSTILE_SECRET_KEY: string;
 	TURNSTILE_BYPASS: string;
 	PAMA_ACCEPTED_STATUS_GUID: string;
-	PAMA_REVIEWED_STATUS_GUID: string;
 }>;
 
 export type Config = {
@@ -25,12 +24,9 @@ export type Config = {
 	turnstileBypass: boolean;
 	pamaAcceptedStatusGuid: string;
 	pamaAcceptedStatusGuids: string[];
-	pamaReviewedStatusGuid: string;
 };
 
 export const DEFAULT_PAMA_ACCEPTED_STATUS_GUID = '8e2962c8-a919-46cf-a7fd-0c29c5e531c7';
-/** "Revisto" — a plan must reach this status before its association is published in the calendar filter. */
-export const DEFAULT_PAMA_REVIEWED_STATUS_GUID = '9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 	const clean = (value: string | undefined) => (value ?? '').trim();
@@ -71,9 +67,7 @@ export function readConfig(env: RuntimeEnv, development = false): Config {
 		turnstileSecretKey: clean(env.TURNSTILE_SECRET_KEY),
 		turnstileBypass: clean(env.TURNSTILE_BYPASS).toLowerCase() === 'true',
 		pamaAcceptedStatusGuid: acceptedStatusGuids[0],
-		pamaAcceptedStatusGuids: acceptedStatusGuids,
-		pamaReviewedStatusGuid:
-			clean(env.PAMA_REVIEWED_STATUS_GUID) || DEFAULT_PAMA_REVIEWED_STATUS_GUID
+		pamaAcceptedStatusGuids: acceptedStatusGuids
 	};
 
 	if (rawMode === 'live') {
@@ -97,8 +91,6 @@ export function readConfig(env: RuntimeEnv, development = false): Config {
 		throw new Error(
 			'PAMA_ACCEPTED_STATUS_GUID must be a GUID or a comma-separated list of GUIDs'
 		);
-	if (!UUID_RE.test(config.pamaReviewedStatusGuid))
-		throw new Error('PAMA_REVIEWED_STATUS_GUID must be a GUID');
 
 	return config;
 }

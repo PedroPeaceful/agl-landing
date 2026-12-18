@@ -118,10 +118,10 @@ describe('calendar window and helpers', () => {
 			}
 		];
 		// Only plans in the reviewed status reach the dropdown.
-		expect(buildAssociations(activities, reviewed)).toEqual([
+		expect(buildAssociations(activities, [reviewed])).toEqual([
 			{ planId: 'p1', associationName: 'Associação Recreativa de São João (teste)' }
 		]);
-		expect(buildAssociations(activities, '')).toHaveLength(2);
+		expect(buildAssociations(activities, [])).toHaveLength(2);
 		expect(filterActivitiesByAssociations(activities, [])).toHaveLength(3);
 		expect(filterActivitiesByAssociations(activities, ['p1']).map((item) => item.id)).toEqual([
 			'a1',

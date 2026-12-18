@@ -1,5 +1,5 @@
 import type { CalendarActivity } from '../../calendar-utils.js';
-import { DEFAULT_PAMA_REVIEWED_STATUS_GUID } from '../config.js';
+import { DEFAULT_PAMA_ACCEPTED_STATUS_GUID } from '../config.js';
 import {
 	CreatioError,
 	type AdhocRequestCreationResult,
@@ -124,7 +124,7 @@ export class FixtureCreatioGateway implements CreatioGateway {
 				plannedStartDate: iso(12, 17),
 				plannedEndDate: iso(25, 22),
 				associationName: 'Associação Recreativa de São João (teste)',
-				planStatusId: DEFAULT_PAMA_REVIEWED_STATUS_GUID
+				planStatusId: DEFAULT_PAMA_ACCEPTED_STATUS_GUID
 			},
 			{
 				id: 'fixture-calendar-activity-2',
@@ -135,7 +135,7 @@ export class FixtureCreatioGateway implements CreatioGateway {
 				plannedStartDate: iso(18, 10),
 				plannedEndDate: iso(18, 12),
 				associationName: 'Associação de Teste',
-				planStatusId: DEFAULT_PAMA_REVIEWED_STATUS_GUID
+				planStatusId: DEFAULT_PAMA_ACCEPTED_STATUS_GUID
 			}
 		];
 		const startBound = `${startDate}T00:00:00Z`;
