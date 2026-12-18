@@ -482,7 +482,8 @@ describe('PAMA public calendar gateway contract', () => {
 							UsrParentPlan: {
 								Id: 'plan-1',
 								UsrPlanTitle: 'Plano',
-								UsrAssociationName: 'Associação Recreativa de São João (teste)'
+								UsrAssociationName: 'Associação Recreativa de São João (teste)',
+								UsrStatus: { Id: '9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3' }
 							}
 						}
 					]
@@ -505,7 +506,8 @@ describe('PAMA public calendar gateway contract', () => {
 				description: 'Mercado de natal no centro da cidade',
 				plannedStartDate: '2026-12-12T17:00:00Z',
 				plannedEndDate: '2026-12-25T22:00:00Z',
-				associationName: 'Associação Recreativa de São João (teste)'
+				associationName: 'Associação Recreativa de São João (teste)',
+				planStatusId: '9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3'
 			}
 		]);
 		expect(requestedUrl?.pathname).toBe('/0/odata/UsrAnnualPlanActivity');
@@ -513,7 +515,7 @@ describe('PAMA public calendar gateway contract', () => {
 			'Id,UsrParentPlanId,UsrActivityTitle,UsrLocation,UsrDescription,UsrPlannedStartDate,UsrPlannedEndDate'
 		);
 		expect(requestedUrl?.searchParams.get('$expand')).toBe(
-			'UsrParentPlan($select=Id,UsrPlanTitle,UsrAssociationName)'
+			'UsrParentPlan($select=Id,UsrPlanTitle,UsrAssociationName;$expand=UsrStatus($select=Id))'
 		);
 		expect(requestedUrl?.searchParams.get('$filter')).toBe(
 			`UsrParentPlan/UsrCityCouncilRecipient/Id eq ${TEST_ORG_GUID} and UsrParentPlan/UsrStatus/Id eq 8e2962c8-a919-46cf-a7fd-0c29c5e531c7 and UsrPlannedStartDate le 2027-01-11T00:00:00Z and UsrPlannedEndDate ge 2026-11-24T00:00:00Z`

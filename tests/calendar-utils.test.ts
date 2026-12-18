@@ -80,6 +80,8 @@ describe('calendar window and helpers', () => {
 	});
 
 	it('builds distinct association options and filters activities by selected plan ids', () => {
+		const reviewed = '9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3';
+		const other = '8e2962c8-a919-46cf-a7fd-0c29c5e531c7';
 		const activities: CalendarActivity[] = [
 			{
 				id: 'a1',
@@ -89,7 +91,8 @@ describe('calendar window and helpers', () => {
 				description: '',
 				plannedStartDate: '2026-12-12T17:00:00Z',
 				plannedEndDate: '2026-12-25T22:00:00Z',
-				associationName: 'Associação Recreativa de São João (teste)'
+				associationName: 'Associação Recreativa de São João (teste)',
+				planStatusId: reviewed
 			},
 			{
 				id: 'a2',
@@ -99,7 +102,8 @@ describe('calendar window and helpers', () => {
 				description: '',
 				plannedStartDate: '2026-12-18T10:00:00Z',
 				plannedEndDate: '2026-12-18T12:00:00Z',
-				associationName: 'Associação Recreativa de São João (teste)'
+				associationName: 'Associação Recreativa de São João (teste)',
+				planStatusId: reviewed
 			},
 			{
 				id: 'a3',
@@ -109,13 +113,15 @@ describe('calendar window and helpers', () => {
 				description: '',
 				plannedStartDate: '2026-12-18T10:00:00Z',
 				plannedEndDate: '2026-12-18T12:00:00Z',
-				associationName: 'Associação de Teste'
+				associationName: 'Associação de Teste',
+				planStatusId: other
 			}
 		];
-		expect(buildAssociations(activities)).toEqual([
-			{ planId: 'p2', associationName: 'Associação de Teste' },
+		// Only plans in the reviewed status reach the dropdown.
+		expect(buildAssociations(activities, reviewed)).toEqual([
 			{ planId: 'p1', associationName: 'Associação Recreativa de São João (teste)' }
 		]);
+		expect(buildAssociations(activities, '')).toHaveLength(2);
 		expect(filterActivitiesByAssociations(activities, [])).toHaveLength(3);
 		expect(filterActivitiesByAssociations(activities, ['p1']).map((item) => item.id)).toEqual([
 			'a1',

@@ -36,6 +36,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		organizationName,
 		initialYear: year,
 		initialMonth: monthIndex,
-		activities
+		activities,
+		reviewedStatusGuid: locals.config.pamaReviewedStatusGuid
 	};
 };

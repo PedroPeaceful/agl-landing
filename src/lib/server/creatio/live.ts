@@ -403,7 +403,7 @@ export class LiveCreatioGateway implements CreatioGateway {
 		);
 		url.searchParams.set(
 			'$expand',
-			'UsrParentPlan($select=Id,UsrPlanTitle,UsrAssociationName)'
+			'UsrParentPlan($select=Id,UsrPlanTitle,UsrAssociationName;$expand=UsrStatus($select=Id))'
 		);
 		url.searchParams.set(
 			'$filter',
@@ -442,6 +442,10 @@ export class LiveCreatioGateway implements CreatioGateway {
 				const parent = (Array.isArray(parentRaw) ? parentRaw[0] : parentRaw) as
 					| Record<string, unknown>
 					| undefined;
+				const statusRaw = parent?.UsrStatus;
+				const status = (Array.isArray(statusRaw) ? statusRaw[0] : statusRaw) as
+					| Record<string, unknown>
+					| undefined;
 				return {
 					id: asText(row.Id),
 					planId: asText(row.UsrParentPlanId ?? parent?.Id),
@@ -450,7 +454,8 @@ export class LiveCreatioGateway implements CreatioGateway {
 					description: asText(row.UsrDescription),
 					plannedStartDate: asText(row.UsrPlannedStartDate),
 					plannedEndDate: asText(row.UsrPlannedEndDate),
-					associationName: asText(parent?.UsrAssociationName)
+					associationName: asText(parent?.UsrAssociationName),
+					planStatusId: asText(status?.Id)
 				};
 			})
 			.filter((activity) => activity.id && activity.activityTitle && activity.plannedStartDate)

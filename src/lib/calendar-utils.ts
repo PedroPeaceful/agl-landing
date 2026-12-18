@@ -7,6 +7,8 @@ export type CalendarActivity = {
 	plannedStartDate: string;
 	plannedEndDate: string;
 	associationName: string;
+	/** Status of the parent annual plan, used to decide which associations are published. */
+	planStatusId: string;
 };
 
 export type AssociationOption = { planId: string; associationName: string };
@@ -148,9 +150,19 @@ export function isValidIsoDate(value: string) {
 	return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-export function buildAssociations(activities: CalendarActivity[]): AssociationOption[] {
+/**
+ * Association options for the calendar filter. Only associations whose annual plan has
+ * reached the published status are offered, so unreviewed plans never appear in the dropdown.
+ */
+export function buildAssociations(
+	activities: CalendarActivity[],
+	publishedStatusId: string
+): AssociationOption[] {
+	const published = (publishedStatusId ?? '').trim().toLowerCase();
 	const seen = new Map<string, string>();
 	for (const activity of activities) {
+		if (published !== '' && (activity.planStatusId ?? '').trim().toLowerCase() !== published)
+			continue;
 		const key = activity.planId || activity.associationName;
 		if (!seen.has(key)) seen.set(key, activity.associationName);
 	}

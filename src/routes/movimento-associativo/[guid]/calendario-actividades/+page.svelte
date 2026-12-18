@@ -30,7 +30,8 @@
 	let loadedMonth = untrack(() => data.initialMonth);
 	let requestSeq = 0;
 
-	const associations = $derived(buildAssociations(activities));
+	// Only plans that reached the reviewed status are offered in the association dropdown.
+	const associations = $derived(buildAssociations(activities, data.reviewedStatusGuid));
 	const visibleActivities = $derived(
 		filterActivitiesByAssociations(activities, selectedPlanIds)
 	);
