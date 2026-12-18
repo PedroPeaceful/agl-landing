@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	activityInMonth,
 	associationFilterLabel,
 	buildAssociations,
 	currentMonthInLisbon,
@@ -169,5 +170,31 @@ describe('calendar window and helpers', () => {
 		expect(associationFilterLabel(5)).toBe('Todas (5)');
 		expect(associationFilterLabel(0, 'en-GB')).toBe('All associations');
 		expect(associationFilterLabel(5, 'en-GB')).toBe('All (5)');
+	});
+
+	it('scopes activities to the displayed month', () => {
+		const activity: CalendarActivity = {
+			id: 'a1',
+			planId: 'p1',
+			activityTitle: 'Mercado de Natal',
+			location: 'Parque',
+			description: '',
+			plannedStartDate: '2026-12-12T17:00:00Z',
+			plannedEndDate: '2026-12-25T22:00:00Z',
+			associationName: 'Associação Recreativa de São João (teste)',
+			planStatusId: '9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3'
+		};
+		expect(activityInMonth(activity, 2026, 11)).toBe(true);
+		expect(activityInMonth(activity, 2027, 0)).toBe(false);
+		expect(activityInMonth(activity, 2026, 10)).toBe(false);
+
+		const spanning: CalendarActivity = {
+			...activity,
+			plannedStartDate: '2026-12-28T09:00:00Z',
+			plannedEndDate: '2027-01-03T18:00:00Z'
+		};
+		expect(activityInMonth(spanning, 2026, 11)).toBe(true);
+		expect(activityInMonth(spanning, 2027, 0)).toBe(true);
+		expect(activityInMonth(spanning, 2027, 1)).toBe(false);
 	});
 });

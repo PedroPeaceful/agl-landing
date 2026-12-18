@@ -160,6 +160,23 @@ export function currentMonthInLisbon(now = new Date()) {
 	return { year, monthIndex: month - 1 };
 }
 
+/**
+ * Whether an activity falls inside the given calendar month. The month grid also loads the
+ * neighbouring days, so the association filter uses this to stay scoped to what is displayed.
+ */
+export function activityInMonth(
+	activity: CalendarActivity,
+	year: number,
+	monthIndex: number
+): boolean {
+	const start = Date.parse(activity.plannedStartDate);
+	const end = Date.parse(activity.plannedEndDate);
+	if (Number.isNaN(start) || Number.isNaN(end)) return false;
+	const monthStart = Date.UTC(year, monthIndex, 1);
+	const monthEnd = Date.UTC(year, monthIndex + 1, 1) - 1;
+	return start <= monthEnd && end >= monthStart;
+}
+
 export function isValidIsoDate(value: string) {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
 	const date = new Date(`${value}T00:00:00Z`);

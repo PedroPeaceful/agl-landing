@@ -5,6 +5,7 @@
 	import type { PageProps } from './$types';
 	import AssociationFilter from '#lib/components/AssociationFilter.svelte';
 	import {
+		activityInMonth,
 		buildAssociations,
 		currentMonthInLisbon,
 		filterActivitiesByAssociations,
@@ -26,12 +27,18 @@
 	let loadError = $state(false);
 
 	let calendar: Calendar | null = null;
-	let loadedYear = untrack(() => data.initialYear);
-	let loadedMonth = untrack(() => data.initialMonth);
+	let loadedYear = $state(untrack(() => data.initialYear));
+	let loadedMonth = $state(untrack(() => data.initialMonth));
 	let requestSeq = 0;
 
-	// Only plans in a published status are offered in the association dropdown.
-	const associations = $derived(buildAssociations(activities, data.publishedStatusGuids));
+	// The month grid also fetches the neighbouring days, so the dropdown stays scoped to the
+	// displayed month: only plans in a published status, with activities in that month.
+	const monthActivities = $derived(
+		activities.filter((activity) => activityInMonth(activity, loadedYear, loadedMonth))
+	);
+	const associations = $derived(
+		buildAssociations(monthActivities, data.publishedStatusGuids)
+	);
 	const visibleActivities = $derived(
 		filterActivitiesByAssociations(activities, selectedPlanIds)
 	);
@@ -80,8 +87,10 @@
 		}
 	}
 
-	function onDatesSet(arg: { view: { currentStart: Date } }) {
-		const { year, monthIndex } = currentMonthInLisbon(arg.view.currentStart);
+	function onDatesSet(arg: { view: { calendar: { getDate: () => Date } } }) {
+		// view.currentStart is the first visible grid cell (often in the previous month);
+		// the calendar's own anchor date is the month actually being displayed.
+		const { year, monthIndex } = currentMonthInLisbon(arg.view.calendar.getDate());
 		if (year === loadedYear && monthIndex === loadedMonth) {
 			requestSeq += 1;
 			loading = false;
