@@ -1,4 +1,5 @@
 import type { Config } from '../config.js';
+import type { CalendarActivity } from '../../calendar-utils.js';
 import {
 	CreatioError,
 	type AdhocRequestCreationResult,
@@ -372,6 +373,87 @@ export class LiveCreatioGateway implements CreatioGateway {
 			mimeType: input.mimeType,
 			bytes: input.bytes
 		});
+	}
+
+	async listCalendarActivities(
+		organizationId: string,
+		startDate: string,
+		endDate: string
+	): Promise<CalendarActivity[]> {
+		const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		const date = /^\d{4}-\d{2}-\d{2}$/;
+		if (
+			!uuid.test(organizationId) ||
+			!uuid.test(this.config.pamaAcceptedStatusGuid) ||
+			!date.test(startDate) ||
+			!date.test(endDate)
+		)
+			throw new CreatioError('Invalid calendar query parameters', 'calendar_validation');
+		const token = await this.getToken();
+		const url = new URL(`${this.config.creatioDataUrl}/0/odata/UsrAnnualPlanActivity`);
+		url.searchParams.set(
+			'$select',
+			'Id,UsrParentPlanId,UsrActivityTitle,UsrLocation,UsrDescription,UsrPlannedStartDate,UsrPlannedEndDate'
+		);
+		url.searchParams.set(
+			'$expand',
+			'UsrParentPlan($select=Id,UsrPlanTitle,UsrAssociationName)'
+		);
+		url.searchParams.set(
+			'$filter',
+			`UsrParentPlan/UsrCityCouncilRecipient/Id eq ${organizationId} and UsrParentPlan/UsrStatus/Id eq ${this.config.pamaAcceptedStatusGuid} and UsrPlannedStartDate le ${endDate}T00:00:00Z and UsrPlannedEndDate ge ${startDate}T00:00:00Z`
+		);
+		let response: Response;
+		try {
+			response = await this.fetchImpl(url.toString(), {
+				method: 'GET',
+				headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+			});
+		} catch {
+			throw new CreatioError('Could not reach Creatio OData UsrAnnualPlanActivity', 'odata_network');
+		}
+		const text = await response.text();
+		if (!response.ok)
+			throw new CreatioError(
+				`Creatio OData UsrAnnualPlanActivity returned HTTP ${response.status}`,
+				'odata_http'
+			);
+		let data: Record<string, unknown>;
+		try {
+			data = JSON.parse(text) as Record<string, unknown>;
+		} catch {
+			throw new CreatioError('Creatio OData UsrAnnualPlanActivity returned invalid JSON', 'odata_parse');
+		}
+		if (data.error)
+			throw new CreatioError('Creatio OData UsrAnnualPlanActivity returned an error', 'odata_error');
+		const values = data.value;
+		if (!Array.isArray(values))
+			throw new CreatioError('Creatio OData UsrAnnualPlanActivity returned no value array', 'odata_shape');
+		const activities = values
+			.map((value) => {
+				const row = (value ?? {}) as Record<string, unknown>;
+				const parentRaw = row.UsrParentPlan;
+				const parent = (Array.isArray(parentRaw) ? parentRaw[0] : parentRaw) as
+					| Record<string, unknown>
+					| undefined;
+				return {
+					id: asText(row.Id),
+					planId: asText(row.UsrParentPlanId ?? parent?.Id),
+					activityTitle: asText(row.UsrActivityTitle),
+					location: asText(row.UsrLocation),
+					description: asText(row.UsrDescription),
+					plannedStartDate: asText(row.UsrPlannedStartDate),
+					plannedEndDate: asText(row.UsrPlannedEndDate),
+					associationName: asText(parent?.UsrAssociationName)
+				};
+			})
+			.filter((activity) => activity.id && activity.activityTitle && activity.plannedStartDate)
+			.sort((a, b) =>
+				a.plannedStartDate === b.plannedStartDate
+					? a.activityTitle.localeCompare(b.activityTitle, 'pt-PT')
+					: a.plannedStartDate.localeCompare(b.plannedStartDate)
+			);
+		return activities;
 	}
 
 	async createAdhocRequest(input: AdhocRequestInput): Promise<AdhocRequestCreationResult> {

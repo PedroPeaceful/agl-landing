@@ -15,6 +15,9 @@ Production vars (set per environment by AGL operations):
 - `CREATIO_TOKEN_PATH=<path from REST definition, e.g. /connect/token>`
 - `TURNSTILE_SITE_KEY=<site key>`
 - `TURNSTILE_BYPASS=false`
+- `PAMA_ACCEPTED_STATUS_GUID=<accepted annual-plan status GUID for this Creatio environment>` (the plan default
+  `8e2962c8-a919-46cf-a7fd-0c29c5e531c7` is "Aprovado"; the current Dev tenant uses
+  `9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3` = "Revisto" for the public calendar)
 
 Secrets (Worker secrets, never in git):
 

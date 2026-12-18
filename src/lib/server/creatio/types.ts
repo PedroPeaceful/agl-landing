@@ -1,3 +1,5 @@
+import type { CalendarActivity } from '../../calendar-utils.js';
+
 export type LookupItem = { id: string; name: string };
 
 export type UploadedPhoto = {
@@ -104,6 +106,11 @@ export interface CreatioGateway {
 	createAnnualPlan(input: AnnualPlanInput): Promise<AnnualPlanCreationResult>;
 	uploadAnnualPlanFile(input: AnnualPlanFileInput): Promise<void>;
 	createAdhocRequest(input: AdhocRequestInput): Promise<AdhocRequestCreationResult>;
+	listCalendarActivities(
+		organizationId: string,
+		startDate: string,
+		endDate: string
+	): Promise<CalendarActivity[]>;
 }
 
 export class CreatioError extends Error {

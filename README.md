@@ -9,6 +9,7 @@ Implemented pages:
 /licenca-animal/{guid}/pedido                         Canideos pet registration
 /movimento-associativo/{guid}/plano-anual             PAMA annual activity plan (two-step wizard)
 /movimento-associativo/{guid}/pedido-extraordinario   PAMA ad-hoc support request
+/movimento-associativo/{guid}/calendario-actividades  PAMA public activities calendar
 ```
 
 The scope, URLs and 1-1 fidelity decisions come from [PLAN.html](../../docs/target/landing-page/PLAN.html) and
@@ -41,9 +42,11 @@ Open the clean static URLs directly:
 http://127.0.0.1:5173/licenca-animal/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/pedido
 http://127.0.0.1:5173/movimento-associativo/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/plano-anual
 http://127.0.0.1:5173/movimento-associativo/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/pedido-extraordinario
+http://127.0.0.1:5173/movimento-associativo/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/calendario-actividades
 ```
 
-The legacy URLs (`ScreenName=CANIDEOS_PETCREATE` / `PAMA_ACTIVITIES` / `PAMA_ADHOCREQUEST`) 301 to those clean paths.
+The legacy URLs (`ScreenName=CANIDEOS_PETCREATE` / `PAMA_ACTIVITIES` / `PAMA_ADHOCREQUEST` /
+`PAMA_CALENDARVIEW`) 301 to those clean paths.
 
 ### Fixture vs live Creatio
 
@@ -56,10 +59,12 @@ The legacy URLs (`ScreenName=CANIDEOS_PETCREATE` / `PAMA_ACTIVITIES` / `PAMA_ADH
 | `CREATIO_CLIENT_ID`, `CREATIO_CLIENT_SECRET` | Creatio OAuth client-credentials pair (live) |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile keys when not bypassed |
 | `TURNSTILE_BYPASS` | Local-only backdoor; default `false`, `.dev.vars` sets `true` for fixture dev |
+| `PAMA_ACCEPTED_STATUS_GUID` | Accepted annual-plan status GUID in Creatio (varies per environment; Dev currently uses `9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3` = "Revisto"; plan default `8e2962c8-a919-46cf-a7fd-0c29c5e531c7` = "Aprovado") |
 
 In live mode the gateway uses direct calls: OAuth token mint/cache, OData reads with structured parameters,
 `RunProcess` for `UsrPetGetOrganizationName` / `UsrPetCreateWithLicence` / `UsrPAMAGetOrganizationName` /
-`UsrPAMACreateAnnualPlanAndActivities` / `UsrPAMACreateAdhocRequest`, and `FileApiService/UploadFile` with
+`UsrPAMACreateAnnualPlanAndActivities` / `UsrPAMACreateAdhocRequest`, an OData read of
+`UsrAnnualPlanActivity` expanded to `UsrParentPlan` for the calendar, and `FileApiService/UploadFile` with
 `Content-Range` for vaccination certificates and annual-plan attachments (`UsrVaccinationRecordFile`,
 `UsrAnnualPlanFile`).
 
@@ -71,8 +76,8 @@ In live mode the gateway uses direct calls: OAuth token mint/cache, OData reads 
 | `pnpm dev` | Vite dev server on 127.0.0.1:5173 |
 | `pnpm dev:hosted` | Guarded hosted workspace preview (`docs/hosted-preview.md`) |
 | `pnpm check` | Type check |
-| `pnpm test` | Unit tests (Canideos + PAMA validation, clean URLs + legacy mapping, gateway contract) |
-| `pnpm test:e2e` | Playwright tests for Canideos, PAMA annual plan and PAMA ad-hoc request |
+| `pnpm test` | Unit tests (Canideos + PAMA validation, calendar colours/window, clean URLs + legacy mapping, gateway contract) |
+| `pnpm test:e2e` | Playwright tests for Canideos, PAMA annual plan, ad-hoc request and public calendar |
 | `pnpm build` | Build the Cloudflare Worker bundle |
 | `pnpm validate` | `check` + `test` + `build` |
 

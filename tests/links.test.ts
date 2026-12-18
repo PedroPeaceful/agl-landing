@@ -60,6 +60,21 @@ describe('clean public URLs (R-25)', () => {
 		expect(thrown?.location).toBe(`/movimento-associativo/${guid}/pedido-extraordinario`);
 	});
 
+	it('maps PAMA calendar legacy URLs to the clean calendario-actividades path', async () => {
+		let thrown: { status?: number; location?: string } | undefined;
+		try {
+			await legacyRedirect(
+				new URL(
+					`https://example.test/LandingPage?OrganizationId=${guid}&ScreenName=PAMA_CALENDARVIEW`
+				)
+			);
+		} catch (error) {
+			thrown = error as { status?: number; location?: string };
+		}
+		expect(thrown?.status).toBe(301);
+		expect(thrown?.location).toBe(`/movimento-associativo/${guid}/calendario-actividades`);
+	});
+
 	it('maps legacy URLs to the clean path with the GUID carried through', async () => {
 		let thrown: { status?: number; location?: string } | undefined;
 		try {

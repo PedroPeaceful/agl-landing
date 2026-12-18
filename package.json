@@ -51,6 +51,9 @@
 		"wrangler": "4.170.0"
 	},
 	"dependencies": {
+		"@fullcalendar/core": "6.1.13",
+		"@fullcalendar/daygrid": "6.1.13",
+		"@fullcalendar/timegrid": "6.1.13",
 		"@lucide/svelte": "1.86.0",
 		"zod": "4.6.7"
 	},

@@ -1,3 +1,4 @@
+import type { CalendarActivity } from '../../calendar-utils.js';
 import {
 	CreatioError,
 	type AdhocRequestCreationResult,
@@ -42,6 +43,7 @@ export class FixtureCreatioGateway implements CreatioGateway {
 	readonly annualPlanSubmissions: AnnualPlanInput[] = [];
 	readonly annualPlanUploads: AnnualPlanFileInput[] = [];
 	readonly adhocSubmissions: AdhocRequestInput[] = [];
+	readonly calendarRequests: Array<{ organizationId: string; startDate: string; endDate: string }> = [];
 
 	async getOrganizationName(organizationId: string) {
 		return organizationId.trim().toLowerCase() === TEST_ORG_GUID.toLowerCase() ? TEST_ORG_NAME : null;
@@ -97,5 +99,49 @@ export class FixtureCreatioGateway implements CreatioGateway {
 			throw new CreatioError('Invalid ad-hoc request payload', 'fixture_validation');
 		this.adhocSubmissions.push(input);
 		return { createdRequest: `fixture-adhoc-${this.adhocSubmissions.length}` };
+	}
+
+	async listCalendarActivities(
+		organizationId: string,
+		startDate: string,
+		endDate: string
+	): Promise<CalendarActivity[]> {
+		this.calendarRequests.push({ organizationId, startDate, endDate });
+		if (organizationId.trim().toLowerCase() !== TEST_ORG_GUID.toLowerCase()) return [];
+		const now = new Date();
+		const year = now.getUTCFullYear();
+		const month = now.getUTCMonth();
+		const iso = (day: number, hour: number, minute = 0) =>
+			new Date(Date.UTC(year, month, day, hour, minute, 0)).toISOString().replace('.000Z', 'Z');
+		const fixture: CalendarActivity[] = [
+			{
+				id: 'fixture-calendar-activity-1',
+				planId: 'fixture-plan-sao-joao',
+				activityTitle: 'Mercado de Natal',
+				location: 'Parque 1º Maio',
+				description: 'Mercado de natal no centro da cidade',
+				plannedStartDate: iso(12, 17),
+				plannedEndDate: iso(25, 22),
+				associationName: 'Associação Recreativa de São João (teste)'
+			},
+			{
+				id: 'fixture-calendar-activity-2',
+				planId: 'fixture-plan-teste',
+				activityTitle: 'Atividade de Teste',
+				location: 'Barreiro',
+				description: 'Atividade de teste da associação.',
+				plannedStartDate: iso(18, 10),
+				plannedEndDate: iso(18, 12),
+				associationName: 'Associação de Teste'
+			}
+		];
+		const startBound = `${startDate}T00:00:00Z`;
+		const endBound = `${endDate}T00:00:00Z`;
+		return fixture
+			.filter(
+				(activity) =>
+					activity.plannedStartDate <= endBound && activity.plannedEndDate >= startBound
+			)
+			.map((activity) => ({ ...activity }));
 	}
 }

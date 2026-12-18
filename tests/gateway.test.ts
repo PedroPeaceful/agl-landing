@@ -13,7 +13,8 @@ const config: Config = {
 	creatioClientSecret: 'client-secret',
 	turnstileSiteKey: '',
 	turnstileSecretKey: '',
-	turnstileBypass: false
+	turnstileBypass: false,
+	pamaAcceptedStatusGuid: '8e2962c8-a919-46cf-a7fd-0c29c5e531c7'
 };
 
 const json = (body: unknown, status = 200) =>
@@ -431,5 +432,103 @@ describe('PAMA ad-hoc request gateway contract', () => {
 		};
 		const gateway = new LiveCreatioGateway(config, fetchMock);
 		await expect(gateway.createAdhocRequest(input)).rejects.toBeInstanceOf(CreatioError);
+	});
+});
+
+
+describe('PAMA public calendar gateway contract', () => {
+	beforeEach(() => resetTokenCacheForTests());
+
+	it('fixture gateway returns overlapping activities for the test organisation', async () => {
+		const gateway = new FixtureCreatioGateway();
+		const now = new Date();
+		const year = now.getUTCFullYear();
+		const month = now.getUTCMonth();
+		const pad = (value: number) => String(value).padStart(2, '0');
+		const start = `${year}-${pad(month + 1)}-01`;
+		const end = `${year}-${pad(month + 1)}-28`;
+		const activities = await gateway.listCalendarActivities(TEST_ORG_GUID, start, end);
+		expect(activities.length).toBe(2);
+		expect(activities.map((item) => item.activityTitle)).toContain('Mercado de Natal');
+		expect(activities.map((item) => item.associationName)).toContain(
+			'Associação Recreativa de São João (teste)'
+		);
+		expect(gateway.calendarRequests).toHaveLength(1);
+		expect(await gateway.listCalendarActivities('22222222-2222-4222-8222-222222222222', start, end)).toEqual([]);
+		// Window before the fixture month returns nothing.
+		expect(await gateway.listCalendarActivities(TEST_ORG_GUID, '2020-01-01', '2020-01-31')).toEqual([]);
+	});
+
+	it('live gateway queries UsrAnnualPlanActivity with the accepted status, org and overlap filter', async () => {
+		let requestedUrl: URL | undefined;
+		const fetchMock: typeof fetch = async (input, init) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			if (url.includes('/0/odata/UsrAnnualPlanActivity')) {
+				requestedUrl = new URL(url);
+				expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer token-1');
+				return json({
+					value: [
+						{
+							Id: 'activity-1',
+							UsrParentPlanId: 'plan-1',
+							UsrActivityTitle: 'Mercado de Natal',
+							UsrLocation: 'Parque 1º Maio',
+							UsrDescription: 'Mercado de natal no centro da cidade',
+							UsrPlannedStartDate: '2026-12-12T17:00:00Z',
+							UsrPlannedEndDate: '2026-12-25T22:00:00Z',
+							UsrParentPlan: {
+								Id: 'plan-1',
+								UsrPlanTitle: 'Plano',
+								UsrAssociationName: 'Associação Recreativa de São João (teste)'
+							}
+						}
+					]
+				});
+			}
+			throw new Error(`unexpected ${url}`);
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		const result = await gateway.listCalendarActivities(
+			TEST_ORG_GUID,
+			'2026-11-24',
+			'2027-01-11'
+		);
+		expect(result).toEqual([
+			{
+				id: 'activity-1',
+				planId: 'plan-1',
+				activityTitle: 'Mercado de Natal',
+				location: 'Parque 1º Maio',
+				description: 'Mercado de natal no centro da cidade',
+				plannedStartDate: '2026-12-12T17:00:00Z',
+				plannedEndDate: '2026-12-25T22:00:00Z',
+				associationName: 'Associação Recreativa de São João (teste)'
+			}
+		]);
+		expect(requestedUrl?.pathname).toBe('/0/odata/UsrAnnualPlanActivity');
+		expect(requestedUrl?.searchParams.get('$select')).toBe(
+			'Id,UsrParentPlanId,UsrActivityTitle,UsrLocation,UsrDescription,UsrPlannedStartDate,UsrPlannedEndDate'
+		);
+		expect(requestedUrl?.searchParams.get('$expand')).toBe(
+			'UsrParentPlan($select=Id,UsrPlanTitle,UsrAssociationName)'
+		);
+		expect(requestedUrl?.searchParams.get('$filter')).toBe(
+			`UsrParentPlan/UsrCityCouncilRecipient/Id eq ${TEST_ORG_GUID} and UsrParentPlan/UsrStatus/Id eq 8e2962c8-a919-46cf-a7fd-0c29c5e531c7 and UsrPlannedStartDate le 2027-01-11T00:00:00Z and UsrPlannedEndDate ge 2026-11-24T00:00:00Z`
+		);
+	});
+
+	it('live gateway rejects invalid query parameters before any network call', async () => {
+		const fetchMock: typeof fetch = async () => {
+			throw new Error('should not fetch');
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		await expect(gateway.listCalendarActivities('bad', '2026-11-24', '2027-01-11')).rejects.toBeInstanceOf(
+			CreatioError
+		);
+		await expect(gateway.listCalendarActivities(TEST_ORG_GUID, 'bad', '2027-01-11')).rejects.toBeInstanceOf(
+			CreatioError
+		);
 	});
 });

@@ -9,3 +9,5 @@ CREATIO_MODE=fixture
 TURNSTILE_BYPASS=true
 TURNSTILE_SITE_KEY=
 TURNSTILE_SECRET_KEY=
+# Accepted annual-plan status GUID for this Creatio environment. Plan default / "Aprovado": 8e2962c8-a919-46cf-a7fd-0c29c5e531c7; Dev / "Revisto": 9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3
+PAMA_ACCEPTED_STATUS_GUID=8e2962c8-a919-46cf-a7fd-0c29c5e531c7
