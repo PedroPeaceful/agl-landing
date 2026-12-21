@@ -1,5 +1,15 @@
 import { describe, expect, it, beforeEach } from 'vitest';
-import { FixtureCreatioGateway, TEST_ORG_GUID, TEST_ORG_NAME, TEST_OWNER_EMAIL } from '../src/lib/server/creatio/fixtures.js';
+import {
+	FIXTURE_DRAFT_TENDER_ID,
+	FIXTURE_EXPIRED_TENDER_ID,
+	FIXTURE_NON_PUBLISHED_TENDER_ID,
+	FIXTURE_OPEN_TENDER_ID,
+	FIXTURE_REQUIRED_DOCUMENTS,
+	FixtureCreatioGateway,
+	TEST_ORG_GUID,
+	TEST_ORG_NAME,
+	TEST_OWNER_EMAIL
+} from '../src/lib/server/creatio/fixtures.js';
 import { LiveCreatioGateway, resetTokenCacheForTests } from '../src/lib/server/creatio/live.js';
 import { CreatioError } from '../src/lib/server/creatio/types.js';
 import { DEFAULT_PTP_DRAFT_STATUS_GUID } from '../src/lib/server/config.js';
@@ -678,5 +688,338 @@ describe('PTP tender catalogue gateway contract', () => {
 		await expect(gateway.listTenders(TEST_ORG_GUID, 0, 0)).rejects.toBeInstanceOf(CreatioError);
 		expect(calls).toBe(0);
 		await expect(gateway.listTenders(TEST_ORG_GUID, 0, 10)).rejects.toBeInstanceOf(CreatioError);
+	});
+});
+
+
+describe('PTP tender detail and bid gateway contract', () => {
+	beforeEach(() => resetTokenCacheForTests());
+
+	it('fixture gateway returns the tender detail with required documents and hides drafts/foreign tenders', async () => {
+		const gateway = new FixtureCreatioGateway();
+		const tender = await gateway.getTenderDetail(TEST_ORG_GUID, FIXTURE_OPEN_TENDER_ID);
+		expect(tender).toMatchObject({
+			id: FIXTURE_OPEN_TENDER_ID,
+			referenceNumber: 'Ref_Num_00011',
+			title: 'Concurso de Teste 11',
+			statusId: '65f01e85-69cb-43be-84c6-11016615cc83',
+			statusName: 'Publicado',
+			statusColor: 'blue',
+			categoryId: '6d033c48-c916-4b94-b871-4e68c55f0561',
+			categoryName: 'Construção',
+			categoryColor: 'orange',
+			estimatedBudget: 21000,
+			deadline: '2027-11-15T10:00:00.000Z',
+			requiredDocuments: FIXTURE_REQUIRED_DOCUMENTS
+		});
+		const expired = await gateway.getTenderDetail(TEST_ORG_GUID, FIXTURE_EXPIRED_TENDER_ID);
+		expect(expired?.deadline).toBe('2026-01-15T10:00:00Z');
+		expect(expired?.statusId).toBe('65f01e85-69cb-43be-84c6-11016615cc83');
+		const nonPublished = await gateway.getTenderDetail(
+			TEST_ORG_GUID,
+			FIXTURE_NON_PUBLISHED_TENDER_ID
+		);
+		expect(nonPublished?.statusName).toBe('Em Análise');
+		expect(await gateway.getTenderDetail(TEST_ORG_GUID, FIXTURE_DRAFT_TENDER_ID)).toBeNull();
+		expect(await gateway.getTenderDetail(TEST_ORG_GUID, 'missing-tender')).toBeNull();
+		expect(
+			await gateway.getTenderDetail('22222222-2222-4222-8222-222222222222', FIXTURE_OPEN_TENDER_ID)
+		).toBeNull();
+		expect(gateway.tenderDetailRequests[0]).toEqual({
+			organizationId: TEST_ORG_GUID,
+			tenderId: FIXTURE_OPEN_TENDER_ID
+		});
+	});
+
+	it('fixture gateway records bid creation, per-file uploads and required-file links', async () => {
+		const gateway = new FixtureCreatioGateway();
+		const created = await gateway.createTenderResponse({
+			organizationId: TEST_ORG_GUID,
+			tenderId: FIXTURE_OPEN_TENDER_ID,
+			companyName: 'Empresa de Teste Lda',
+			companyVat: '509442013',
+			contactName: 'Pedro Isidoro',
+			contactEmail: TEST_OWNER_EMAIL,
+			bidPrice: 1234.56,
+			technicalProposal: 'Proposta técnica de teste.'
+		});
+		expect(created).toEqual({ createdResponseId: 'fixture-tender-response-1' });
+		expect(gateway.tenderResponseSubmissions[0].contactEmail).toBe(TEST_OWNER_EMAIL);
+		const upload = await gateway.uploadTenderSubmissionFile({
+			responseId: created.createdResponseId,
+			filename: 'cc.pdf',
+			mimeType: 'application/pdf',
+			bytes: new Uint8Array([37, 80, 68, 70])
+		});
+		expect(upload).toEqual({ fileId: 'fixture-tender-file-1' });
+		await gateway.linkTenderSubmissionRequiredFile({
+			requiredDocumentId: FIXTURE_REQUIRED_DOCUMENTS[0].id,
+			fileId: upload.fileId
+		});
+		expect(gateway.tenderSubmissionFileUploads).toHaveLength(1);
+		expect(gateway.tenderRequiredFileLinks).toEqual([
+			{ requiredDocumentId: FIXTURE_REQUIRED_DOCUMENTS[0].id, fileId: 'fixture-tender-file-1' }
+		]);
+		await expect(
+			gateway.createTenderResponse({
+				organizationId: TEST_ORG_GUID,
+				tenderId: FIXTURE_OPEN_TENDER_ID,
+				companyName: '',
+				companyVat: '509442013',
+				contactName: 'Pedro Isidoro',
+				contactEmail: TEST_OWNER_EMAIL,
+				bidPrice: 1,
+				technicalProposal: 'x'
+			})
+		).rejects.toBeInstanceOf(CreatioError);
+	});
+
+	it('live gateway reads tender detail and required documents via OData and maps colours', async () => {
+		const requested: URL[] = [];
+		const fetchMock: typeof fetch = async (input) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			const parsed = new URL(url);
+			requested.push(parsed);
+			if (parsed.pathname === '/0/odata/UsrPublicTenderProcurement') {
+				return json({
+					value: [
+						{
+							Id: 'ec89a5c8-f218-4dc5-b1d3-35948677ab23',
+							UsrTenderReferenceNumber: 'Ref_Num_00055',
+							UsrTitle: 'Modernização',
+							UsrDescription: 'desc',
+							UsrEstimatedBudget: 185000,
+							UsrSubmissionDeadline: '2027-04-14T12:00:00Z',
+							UsrEvaluationCriteria: 'scre',
+							UsrAwardedOrganizationName: '',
+							UsrProcurementCategoryId: '2e961888-71f0-41e4-aa07-90f33e776ed5',
+							UsrStatusId: '65f01e85-69cb-43be-84c6-11016615cc83',
+							UsrOrganizationId: TEST_ORG_GUID,
+							UsrStatus: { Name: 'Publicado' },
+							UsrProcurementCategory: { Name: 'Serviços de TI' }
+						}
+					]
+				});
+			}
+			if (parsed.pathname === '/0/odata/UsrTenderSubmissionRequiredFiles') {
+				return json({
+					value: [
+						{
+							Id: '037c4806-be86-4358-b321-e9602bfbf26a',
+							UsrDocumentName: 'Cópia CC',
+							UsrDocumentDescription: 'Frente'
+						}
+					]
+				});
+			}
+			throw new Error(`unexpected ${url}`);
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		const detail = await gateway.getTenderDetail(
+			TEST_ORG_GUID,
+			'ec89a5c8-f218-4dc5-b1d3-35948677ab23'
+		);
+		expect(detail).toEqual({
+			id: 'ec89a5c8-f218-4dc5-b1d3-35948677ab23',
+			referenceNumber: 'Ref_Num_00055',
+			title: 'Modernização',
+			description: 'desc',
+			estimatedBudget: 185000,
+			deadline: '2027-04-14T12:00:00Z',
+			evaluationCriteria: 'scre',
+			awardedOrganizationName: '',
+			statusId: '65f01e85-69cb-43be-84c6-11016615cc83',
+			statusName: 'Publicado',
+			statusColor: 'blue',
+			categoryId: '2e961888-71f0-41e4-aa07-90f33e776ed5',
+			categoryName: 'Serviços de TI',
+			categoryColor: 'primary',
+			organizationId: TEST_ORG_GUID,
+			requiredDocuments: [
+				{
+					id: '037c4806-be86-4358-b321-e9602bfbf26a',
+					name: 'Cópia CC',
+					description: 'Frente'
+				}
+			]
+		});
+		expect(requested).toHaveLength(2);
+		expect(requested[0].pathname).toBe('/0/odata/UsrPublicTenderProcurement');
+		expect(requested[0].searchParams.get('$filter')).toBe(
+			'Id eq ec89a5c8-f218-4dc5-b1d3-35948677ab23'
+		);
+		expect(requested[0].searchParams.get('$expand')).toBe(
+			'UsrStatus($select=Name),UsrProcurementCategory($select=Name)'
+		);
+		expect(requested[0].searchParams.get('$select')).toBe(
+			'Id,UsrTenderReferenceNumber,UsrTitle,UsrDescription,UsrEstimatedBudget,UsrSubmissionDeadline,UsrEvaluationCriteria,UsrAwardedOrganizationName,UsrProcurementCategoryId,UsrStatusId,UsrOrganizationId'
+		);
+		expect(requested[1].pathname).toBe('/0/odata/UsrTenderSubmissionRequiredFiles');
+		expect(requested[1].searchParams.get('$filter')).toBe(
+			'UsrPublicTenderProcurement/Id eq ec89a5c8-f218-4dc5-b1d3-35948677ab23'
+		);
+		expect(requested[1].searchParams.get('$select')).toBe(
+			'Id,UsrDocumentName,UsrDocumentDescription'
+		);
+	});
+
+	it('live gateway rejects foreign or draft tenders and invalid detail parameters', async () => {
+		let calls = 0;
+		let row: Record<string, unknown> = {};
+		const fetchMock: typeof fetch = async (input) => {
+			calls += 1;
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			return json({ value: [row] });
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		const id = 'ec89a5c8-f218-4dc5-b1d3-35948677ab23';
+		await expect(gateway.getTenderDetail('bad', id)).rejects.toBeInstanceOf(CreatioError);
+		await expect(gateway.getTenderDetail(TEST_ORG_GUID, 'bad')).rejects.toBeInstanceOf(
+			CreatioError
+		);
+		expect(calls).toBe(0);
+		row = {
+			Id: id,
+			UsrOrganizationId: '22222222-2222-4222-8222-222222222222',
+			UsrStatusId: '65f01e85-69cb-43be-84c6-11016615cc83'
+		};
+		expect(await gateway.getTenderDetail(TEST_ORG_GUID, id)).toBeNull();
+		row = {
+			Id: id,
+			UsrOrganizationId: TEST_ORG_GUID,
+			UsrStatusId: DEFAULT_PTP_DRAFT_STATUS_GUID
+		};
+		expect(await gateway.getTenderDetail(TEST_ORG_GUID, id)).toBeNull();
+		// Only the tender lookup ran for each rejected case; no required-document query.
+		expect(calls).toBe(3);
+	});
+
+	it('live gateway creates a tender response with the Creatio process payload', async () => {
+		let processBody: Record<string, unknown> | undefined;
+		const fetchMock: typeof fetch = async (input, init) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			processBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+			return json({ success: true, resultParameterValues: { UsrCreatedResponseId: 'resp-123' } });
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		const result = await gateway.createTenderResponse({
+			organizationId: TEST_ORG_GUID,
+			tenderId: 'ec89a5c8-f218-4dc5-b1d3-35948677ab23',
+			companyName: 'Empresa de Teste Lda',
+			companyVat: '509442013',
+			contactName: 'Pedro Isidoro',
+			contactEmail: TEST_OWNER_EMAIL,
+			bidPrice: 1234.56,
+			technicalProposal: 'Proposta técnica de teste.'
+		});
+		expect(result).toEqual({ createdResponseId: 'resp-123' });
+		expect(processBody?.schemaName).toBe('Usr_PTP_CreateTenderResponse');
+		expect(processBody?.resultParameterNames).toEqual(['UsrCreatedResponseId']);
+		const params = new Map(
+			(processBody?.parameterValues as Array<{ name: string; value: string }>).map((item) => [
+				item.name,
+				item.value
+			])
+		);
+		expect(params.get('UsrOrganizationId')).toBe(TEST_ORG_GUID);
+		expect(JSON.parse(params.get('UsrTenderResponseRecord') ?? '{}')).toEqual({
+			UsrBidPrice: 1234.56,
+			UsrCompanyName: 'Empresa de Teste Lda',
+			UsrContactEmail: TEST_OWNER_EMAIL,
+			UsrContactName: 'Pedro Isidoro',
+			UsrTechnicalProposal: 'Proposta técnica de teste.',
+			UsrTenderId: 'ec89a5c8-f218-4dc5-b1d3-35948677ab23',
+			UsrCompanyVAT: '509442013'
+		});
+	});
+
+	it('live gateway uploads each bid file as binary and links the returned file id', async () => {
+		const bodies: Record<string, unknown>[] = [];
+		const uploadUrls: URL[] = [];
+		const headersSeen: RequestInit['headers'][] = [];
+		const fetchMock: typeof fetch = async (input, init) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			if (url.includes('/0/rest/FileApiService/UploadFile')) {
+				uploadUrls.push(new URL(url));
+				headersSeen.push(init?.headers);
+				return json({ Success: true });
+			}
+			bodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+			return json({ success: true, resultParameterValues: { UsrSucess: true } });
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		const upload = await gateway.uploadTenderSubmissionFile({
+			responseId: 'resp-123',
+			filename: 'cc.pdf',
+			mimeType: 'application/pdf',
+			bytes: new Uint8Array([37, 80, 68, 70])
+		});
+		expect(upload.fileId).toMatch(/^[0-9a-f-]{36}$/);
+		expect(uploadUrls).toHaveLength(1);
+		expect(uploadUrls[0].pathname).toBe('/0/rest/FileApiService/UploadFile');
+		expect(uploadUrls[0].searchParams.get('fileId')).toBe(upload.fileId);
+		expect(uploadUrls[0].searchParams.get('entitySchemaName')).toBe('UsrTenderSubmissionFile');
+		expect(uploadUrls[0].searchParams.get('parentColumnName')).toBe('UsrTenderSubmission');
+		expect(uploadUrls[0].searchParams.get('parentColumnValue')).toBe('resp-123');
+		expect(uploadUrls[0].searchParams.get('fileName')).toBe('cc.pdf');
+		expect(uploadUrls[0].searchParams.get('totalFileLength')).toBe('4');
+		const headers = headersSeen[0] as Record<string, string>;
+		expect(headers['Content-Range']).toBe('bytes 0-3/4');
+		expect(headers['Content-Disposition']).toBe('attachment; filename="cc.pdf"');
+		expect(headers['Content-Type']).toBe('application/pdf');
+
+		await gateway.linkTenderSubmissionRequiredFile({
+			requiredDocumentId: '037c4806-be86-4358-b321-e9602bfbf26a',
+			fileId: upload.fileId
+		});
+		expect(bodies).toHaveLength(1);
+		expect(bodies[0].schemaName).toBe('Usr_PTP_UpdateTenderSubmissionFile');
+		expect(bodies[0].resultParameterNames).toEqual(['UsrSucess']);
+		expect(bodies[0].parameterValues).toEqual([
+			{
+				name: 'UsrTenderSubmissionRequiredFileId',
+				value: '037c4806-be86-4358-b321-e9602bfbf26a'
+			},
+			{ name: 'UsrTenderSubmissionFileId', value: upload.fileId }
+		]);
+	});
+
+	it('live gateway reports missing response ids and failed link confirmation', async () => {
+		let mode: 'missing-id' | 'link-false' = 'missing-id';
+		const fetchMock: typeof fetch = async (input) => {
+			const url = typeof input === 'string' ? input : input.toString();
+			if (url.startsWith('https://auth.example.test'))
+				return json({ access_token: 'token-1', expires_in: 3600 });
+			if (mode === 'missing-id') return json({ success: true, resultParameterValues: {} });
+			return json({ success: true, resultParameterValues: { UsrSucess: false } });
+		};
+		const gateway = new LiveCreatioGateway(config, fetchMock);
+		await expect(
+			gateway.createTenderResponse({
+				organizationId: TEST_ORG_GUID,
+				tenderId: 'ec89a5c8-f218-4dc5-b1d3-35948677ab23',
+				companyName: 'Empresa',
+				companyVat: '509442013',
+				contactName: 'Pedro',
+				contactEmail: TEST_OWNER_EMAIL,
+				bidPrice: 10,
+				technicalProposal: 'Proposta'
+			})
+		).rejects.toBeInstanceOf(CreatioError);
+		mode = 'link-false';
+		await expect(
+			gateway.linkTenderSubmissionRequiredFile({
+				requiredDocumentId: '037c4806-be86-4358-b321-e9602bfbf26a',
+				fileId: 'b2a3347b-1f72-4073-a69e-2052a8c68df2'
+			})
+		).rejects.toBeInstanceOf(CreatioError);
 	});
 });

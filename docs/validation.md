@@ -1,10 +1,10 @@
-# Validation — Landing Pages (Canideos + PAMA + PTP catalogue)
+# Validation — Landing Pages (Canideos + PAMA + PTP)
 
 | Check | Command | What it covers |
 | --- | --- | --- |
 | Types + Svelte | `pnpm check` | `wrangler types --check`, SvelteKit sync, svelte-check |
-| Unit tests | `pnpm test` | Canideos/PAMA/PTP validation rules, calendar colour fixtures/window/filter, PTP colour maps/deadlines/paging, clean URLs + legacy mapping, fixture gateway, live gateway wire contracts (mocked fetch) |
-| Browser tests | `pnpm test:e2e` | Canideos + PAMA + PTP catalogue render, Portuguese client validation, wizard activity add/list, calendar events/popup/filter, PTP table/mobile cards/pagination/draft exclusion, successful fixture submissions with `pedro.isidoro@peaceful-evolution.com`, legacy 301s to clean paths, unknown organisation → error page |
+| Unit tests | `pnpm test` | Canideos/PAMA/PTP validation rules, calendar colour fixtures/window/filter, PTP colour maps/deadlines/money/paging/bid rules/server file validation, clean URLs + legacy mapping, fixture gateway, live gateway wire contracts (mocked fetch) |
+| Browser tests | `pnpm test:e2e` | Canideos + PAMA + PTP catalogue/detail render, Portuguese client validation, wizard activity add/list, calendar events/popup/filter, PTP table/mobile cards/pagination/draft exclusion, tender detail/bid form with files, expired/non-published guard and direct-POST rejection, successful fixture submissions with `pedro.isidoro@peaceful-evolution.com`, legacy 301s to clean paths, unknown organisation → error page |
 | Build | `pnpm build` | Cloudflare Worker build (adapter-cloudflare) |
 | All of the above | `pnpm validate` | `check` + `test` + `build` |
 
@@ -29,6 +29,22 @@ Validated manually against Dev Creatio using `pedro.isidoro@peaceful-evolution.c
   (`Em Análise` yellow, `Construção` orange, `Publicado` blue, `Fornecedores` violet, `Adjudicado` teal);
   pagination page 2 (`?start=10`, `11 a 20 de 20 itens`) and mobile cards (10 cards, Portuguese labels,
   `Ver concurso`) were verified in the browser.
+- PTP tender detail: live Dev detail for Barreiro tender `Ref_Num_00033` (expired Published, two required
+  documents) rendered the hero, sections and documents with no bid accordion; a direct POST to that URL returned
+  **409** with “Este concurso já não aceita propostas.” and created no record.
+- PTP bid submission: live Dev open Published tender `Ref_Num_00055` (“Modernização”, organisation
+  `2ceba468-fde7-444d-b301-8603273aba5b`, deadline 2027-04-14) submitted from the Cloudflare page with
+  `pedro.isidoro@peaceful-evolution.com`; success panel showed “Submissão Concluída / A proposta para o concurso
+  Ref_Num_00055 foi submetida com sucesso.” OData `UsrTenderSubmission` confirmed record
+  `859261dc-25bd-44b8-9a71-9b43e5b45651` (created 2026-12-21T13:31:06Z) with company “Empresa de Teste Lda”, VAT
+  `509442013`, contact “Pedro Isidoro”, test e-mail, price `1234.56` and the submitted technical proposal.
+  That open live tender has **no required documents**; the attachment upload/link path is covered by the fixture
+  e2e test with two files and by live-gateway contract tests, not yet exercised live against Dev.
+  The earlier deployed-page submission (`16ee97ce-0db0-4aa3-b214-6a96876bd85b`) was also created with the same
+  test e-mail for comparison.
+- PTP date/money presentation: live detail formats deadlines in pt-PT / Europe/Lisbon (e.g. `14/04/2027 13:00`
+  for `2027-04-14T12:00:00Z`; old page printed raw UTC `12:00`) and budgets in pt-PT (`185 000,00 €`; old page
+  `185,000.00 €`), per ADR-11.
 - Real Turnstile verification without bypass remains untested; local runs use `TURNSTILE_BYPASS=true`.
 - Real e-mail delivery/acknowledgement remains Creatio-side and untested here.
 - Note on Dev data: submitting from a live preview creates real records in Dev Creatio.

@@ -11,6 +11,12 @@ export const PTP_COLOR_TOKENS = [
 
 export type PtpColor = (typeof PTP_COLOR_TOKENS)[number];
 
+export type TenderRequiredDocument = {
+	id: string;
+	name: string;
+	description: string;
+};
+
 export const PTP_PAGE_SIZE = 10;
 
 export const DEFAULT_PTP_STATUS_COLOR_CODES =
@@ -68,6 +74,35 @@ export function formatPtpDeadline(value: string) {
 		deadlineFormatter.formatToParts(date).map((part) => [part.type, part.value])
 	);
 	return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+}
+
+const moneyFormatter = new Intl.NumberFormat('pt-PT', {
+	style: 'currency',
+	currency: 'EUR',
+	minimumFractionDigits: 2,
+	maximumFractionDigits: 2
+});
+
+/** Single pt-PT money formatter (ADR-11). */
+export function formatPtpMoney(value: number | string | null | undefined) {
+	if (value === null || value === undefined || value === '') return '';
+	const number = typeof value === 'number' ? value : Number(value);
+	if (!Number.isFinite(number)) return '';
+	return moneyFormatter.format(number);
+}
+
+/** A bid is open only while the tender is in the published status and before its deadline. */
+export function isTenderBidOpen(
+	statusId: string,
+	deadline: string,
+	publishedStatusGuid: string,
+	now: Date = new Date()
+) {
+	if (!statusId || !publishedStatusGuid) return false;
+	if (statusId.trim().toLowerCase() !== publishedStatusGuid.trim().toLowerCase()) return false;
+	const deadlineTime = Date.parse(deadline);
+	if (!Number.isFinite(deadlineTime)) return false;
+	return deadlineTime > now.getTime();
 }
 
 export function parseStartIndex(value: string | null) {

@@ -3,6 +3,8 @@ import {
 	DEFAULT_PTP_CATEGORY_COLOR_CODES,
 	DEFAULT_PTP_STATUS_COLOR_CODES,
 	formatPtpDeadline,
+	formatPtpMoney,
+	isTenderBidOpen,
 	paginationPages,
 	parsePtpColorMap,
 	parseStartIndex,
@@ -50,6 +52,26 @@ describe('PTP tender catalogue utilities', () => {
 		expect(formatPtpDeadline('2026-09-04T11:00:00Z')).toBe('04/09/2026 12:00');
 		expect(formatPtpDeadline('')).toBe('');
 		expect(formatPtpDeadline('invalid')).toBe('invalid');
+	});
+
+	it('formats estimated budgets in pt-PT once (ADR-11)', () => {
+		expect(formatPtpMoney(185000).replace(/\u00A0/g, ' ')).toBe('185 000,00 €');
+		expect(formatPtpMoney('20000').replace(/\u00A0/g, ' ')).toBe('20 000,00 €');
+		expect(formatPtpMoney('')).toBe('');
+		expect(formatPtpMoney('not-a-number')).toBe('');
+	});
+
+	it('opens bids only for the published status before the deadline', () => {
+		const published = DEFAULT_PTP_PUBLISHED_STATUS_GUID;
+		const now = new Date('2026-12-21T12:00:00Z');
+		expect(isTenderBidOpen(published, '2027-04-14T12:00:00Z', published, now)).toBe(true);
+		expect(isTenderBidOpen(published, '2026-12-21T12:00:00Z', published, now)).toBe(false);
+		expect(isTenderBidOpen(published, '2026-12-21T11:59:59Z', published, now)).toBe(false);
+		expect(
+			isTenderBidOpen('bf100fdb-940e-4544-a0f9-f1ff613a14d6', '2027-04-14T12:00:00Z', published, now)
+		).toBe(false);
+		expect(isTenderBidOpen(published, 'invalid', published, now)).toBe(false);
+		expect(isTenderBidOpen('', '2027-04-14T12:00:00Z', published, now)).toBe(false);
 	});
 
 	it('parses start offsets and builds clean pagination links', () => {

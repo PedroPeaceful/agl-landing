@@ -53,7 +53,7 @@ test('PTP tender catalogue: mobile cards with Portuguese labels and action link'
 	await expect(card).toContainText('Ver concurso');
 	await expect(card.getByRole('link', { name: /Ver concurso/ })).toHaveAttribute(
 		'href',
-		`/concursos-publicos/${GUID}/concursos/fixture-tender-11`
+		`/concursos-publicos/${GUID}/concursos/11111111-1111-4111-8111-000000000011`
 	);
 });
 

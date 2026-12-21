@@ -12,8 +12,13 @@ import {
 	type LookupItem,
 	type PetCreationResult,
 	type PetRegistrationInput,
+	type TenderDetail,
 	type TenderListItem,
 	type TenderListResult,
+	type TenderRequiredFileLinkInput,
+	type TenderResponseCreationResult,
+	type TenderResponseInput,
+	type TenderSubmissionFileInput,
 	type VaccinationFileInput
 } from './types.js';
 
@@ -312,8 +317,9 @@ export class LiveCreatioGateway implements CreatioGateway {
 		bytes: Uint8Array;
 	}) {
 		const token = await this.getToken();
+		const fileId = crypto.randomUUID();
 		const query = new URLSearchParams({
-			fileId: crypto.randomUUID(),
+			fileId,
 			totalFileLength: String(input.bytes.length),
 			mimeType: input.mimeType,
 			fileName: input.filename,
@@ -352,6 +358,7 @@ export class LiveCreatioGateway implements CreatioGateway {
 		}
 		const ok = data.Success === true || data.success === true;
 		if (!ok) throw new CreatioError('Creatio file import was not accepted', 'upload_rejected');
+		return { fileId };
 	}
 
 	async uploadVaccinationFile(input: VaccinationFileInput) {
@@ -378,6 +385,182 @@ export class LiveCreatioGateway implements CreatioGateway {
 			mimeType: input.mimeType,
 			bytes: input.bytes
 		});
+	}
+
+	private async odataGetJson(url: URL, label: string) {
+		const token = await this.getToken();
+		let response: Response;
+		try {
+			response = await this.fetchImpl(url.toString(), {
+				method: 'GET',
+				headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+			});
+		} catch {
+			throw new CreatioError(`Could not reach Creatio OData ${label}`, 'odata_network');
+		}
+		const text = await response.text();
+		if (!response.ok)
+			throw new CreatioError(`Creatio OData ${label} returned HTTP ${response.status}`, 'odata_http');
+		let data: Record<string, unknown>;
+		try {
+			data = JSON.parse(text) as Record<string, unknown>;
+		} catch {
+			throw new CreatioError(`Creatio OData ${label} returned invalid JSON`, 'odata_parse');
+		}
+		if (data.error)
+			throw new CreatioError(`Creatio OData ${label} returned an error`, 'odata_error');
+		return data;
+	}
+
+	async getTenderDetail(organizationId: string, tenderId: string): Promise<TenderDetail | null> {
+		const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		if (!uuid.test(organizationId) || !uuid.test(tenderId))
+			throw new CreatioError('Invalid tender detail parameters', 'tender_validation');
+		const url = new URL(`${this.config.creatioDataUrl}/0/odata/UsrPublicTenderProcurement`);
+		url.searchParams.set('$filter', `Id eq ${tenderId}`);
+		url.searchParams.set('$expand', 'UsrStatus($select=Name),UsrProcurementCategory($select=Name)');
+		url.searchParams.set(
+			'$select',
+			'Id,UsrTenderReferenceNumber,UsrTitle,UsrDescription,UsrEstimatedBudget,UsrSubmissionDeadline,UsrEvaluationCriteria,UsrAwardedOrganizationName,UsrProcurementCategoryId,UsrStatusId,UsrOrganizationId'
+		);
+		const data = await this.odataGetJson(url, 'UsrPublicTenderProcurement');
+		const values = data.value;
+		if (!Array.isArray(values))
+			throw new CreatioError(
+				'Creatio OData UsrPublicTenderProcurement returned no value array',
+				'odata_shape'
+			);
+		if (values.length === 0) return null;
+		const row = (values[0] ?? {}) as Record<string, unknown>;
+		const rowOrganizationId = asText(row.UsrOrganizationId);
+		if (rowOrganizationId.toLowerCase() !== organizationId.toLowerCase()) return null;
+		const statusId = asText(row.UsrStatusId);
+		if (statusId.toLowerCase() === this.config.ptpDraftStatusGuid.toLowerCase()) return null;
+		const categoryId = asText(row.UsrProcurementCategoryId);
+		const statusRaw = row.UsrStatus;
+		const categoryRaw = row.UsrProcurementCategory;
+		const status = (Array.isArray(statusRaw) ? statusRaw[0] : statusRaw) as
+			| Record<string, unknown>
+			| undefined;
+		const category = (Array.isArray(categoryRaw) ? categoryRaw[0] : categoryRaw) as
+			| Record<string, unknown>
+			| undefined;
+
+		const docsUrl = new URL(
+			`${this.config.creatioDataUrl}/0/odata/UsrTenderSubmissionRequiredFiles`
+		);
+		docsUrl.searchParams.set('$filter', `UsrPublicTenderProcurement/Id eq ${tenderId}`);
+		docsUrl.searchParams.set('$select', 'Id,UsrDocumentName,UsrDocumentDescription');
+		const docsData = await this.odataGetJson(docsUrl, 'UsrTenderSubmissionRequiredFiles');
+		const docValues = docsData.value;
+		if (!Array.isArray(docValues))
+			throw new CreatioError(
+				'Creatio OData UsrTenderSubmissionRequiredFiles returned no value array',
+				'odata_shape'
+			);
+		const requiredDocuments = docValues
+			.map((value) => {
+				const doc = (value ?? {}) as Record<string, unknown>;
+				return {
+					id: asText(doc.Id),
+					name: asText(doc.UsrDocumentName),
+					description: asText(doc.UsrDocumentDescription)
+				};
+			})
+			.filter((document) => document.id !== '');
+
+		const estimatedBudget = Number(row.UsrEstimatedBudget ?? 0);
+		return {
+			id: asText(row.Id),
+			referenceNumber: asText(row.UsrTenderReferenceNumber),
+			title: asText(row.UsrTitle),
+			description: asText(row.UsrDescription),
+			estimatedBudget: Number.isFinite(estimatedBudget) ? estimatedBudget : 0,
+			deadline: asText(row.UsrSubmissionDeadline),
+			evaluationCriteria: asText(row.UsrEvaluationCriteria),
+			awardedOrganizationName: asText(row.UsrAwardedOrganizationName),
+			statusId,
+			statusName: asText(status?.Name ?? row.UsrStatusName),
+			statusColor: resolvePtpColor(this.config.ptpStatusColors, statusId),
+			categoryId,
+			categoryName: asText(category?.Name ?? row.UsrProcurementCategoryName),
+			categoryColor: resolvePtpColor(this.config.ptpCategoryColors, categoryId),
+			organizationId: rowOrganizationId,
+			requiredDocuments
+		};
+	}
+
+	async createTenderResponse(input: TenderResponseInput): Promise<TenderResponseCreationResult> {
+		const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		if (
+			!uuid.test(input.organizationId) ||
+			!uuid.test(input.tenderId) ||
+			!input.companyName.trim() ||
+			!input.companyVat.trim() ||
+			!input.contactName.trim() ||
+			!input.contactEmail.trim() ||
+			!input.technicalProposal.trim() ||
+			!Number.isFinite(input.bidPrice) ||
+			input.bidPrice <= 0
+		)
+			throw new CreatioError('Invalid tender response payload', 'tender_validation');
+		const payload = {
+			UsrBidPrice: input.bidPrice,
+			UsrCompanyName: input.companyName,
+			UsrContactEmail: input.contactEmail,
+			UsrContactName: input.contactName,
+			UsrTechnicalProposal: input.technicalProposal,
+			UsrTenderId: input.tenderId,
+			UsrCompanyVAT: input.companyVat
+		};
+		const result = await this.runProcess(
+			'Usr_PTP_CreateTenderResponse',
+			[
+				{ name: 'UsrOrganizationId', value: input.organizationId },
+				{ name: 'UsrTenderResponseRecord', value: JSON.stringify(payload) }
+			],
+			['UsrCreatedResponseId']
+		);
+		const createdResponseId = asText(result.UsrCreatedResponseId);
+		if (!createdResponseId)
+			throw new CreatioError(
+				'The process ran but returned no tender response identifier.',
+				'missing_tender_response_id'
+			);
+		return { createdResponseId };
+	}
+
+	async uploadTenderSubmissionFile(input: TenderSubmissionFileInput) {
+		if (!input.responseId || !input.filename || !input.mimeType || input.bytes.length === 0)
+			throw new CreatioError('Tender submission file payload is incomplete', 'upload_validation');
+		return this.uploadFileToCreatio({
+			entitySchemaName: 'UsrTenderSubmissionFile',
+			parentColumnName: 'UsrTenderSubmission',
+			parentColumnValue: input.responseId,
+			filename: input.filename,
+			mimeType: input.mimeType,
+			bytes: input.bytes
+		});
+	}
+
+	async linkTenderSubmissionRequiredFile(input: TenderRequiredFileLinkInput) {
+		const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+		if (!uuid.test(input.requiredDocumentId) || !input.fileId)
+			throw new CreatioError('Invalid tender required file link payload', 'tender_validation');
+		const result = await this.runProcess(
+			'Usr_PTP_UpdateTenderSubmissionFile',
+			[
+				{ name: 'UsrTenderSubmissionRequiredFileId', value: input.requiredDocumentId },
+				{ name: 'UsrTenderSubmissionFileId', value: input.fileId }
+			],
+			['UsrSucess']
+		);
+		const output = result.UsrSucess ?? result.UsrSuccess;
+		if (output !== undefined && String(output).trim().toLowerCase() === 'false')
+			throw new CreatioError(
+				'Creatio did not confirm the required-document file link',
+				'tender_link_failed'
+			);
 	}
 
 	async listTenders(

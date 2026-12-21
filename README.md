@@ -1,4 +1,4 @@
-# Landing Pages — Canideos & PAMA annual plan
+# Landing Pages — Canideos, PAMA & PTP tenders
 
 One SvelteKit + Svelte 5 app on Cloudflare Workers, containing the Landing Pages solution with three vertical groups:
 `licenca-animal`, `movimento-associativo` and `concursos-publicos`.
@@ -11,6 +11,7 @@ Implemented pages:
 /movimento-associativo/{guid}/pedido-extraordinario   PAMA ad-hoc support request
 /movimento-associativo/{guid}/calendario-actividades  PAMA public activities calendar
 /concursos-publicos/{guid}/concursos               PTP public tender catalogue
+/concursos-publicos/{guid}/concursos/{id}          PTP tender detail and bid submission
 ```
 
 The scope, URLs and 1-1 fidelity decisions come from [PLAN.html](../../docs/target/landing-page/PLAN.html) and
@@ -45,10 +46,13 @@ http://127.0.0.1:5173/movimento-associativo/557bb62a-a037-4bc6-9f7f-5ac11a2f7094
 http://127.0.0.1:5173/movimento-associativo/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/pedido-extraordinario
 http://127.0.0.1:5173/movimento-associativo/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/calendario-actividades
 http://127.0.0.1:5173/concursos-publicos/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/concursos
+http://127.0.0.1:5173/concursos-publicos/557bb62a-a037-4bc6-9f7f-5ac11a2f7094/concursos/11111111-1111-4111-8111-000000000011
 ```
 
 The legacy URLs (`ScreenName=CANIDEOS_PETCREATE` / `PAMA_ACTIVITIES` / `PAMA_ADHOCREQUEST` /
-`PAMA_CALENDARVIEW` / `PTP_TENDERS` / `PTP_TENDER`) 301 to those clean paths.
+`PAMA_CALENDARVIEW` / `PTP_TENDERS` / `PTP_TENDER`) 301 to those clean paths; `PTP_TENDER` maps `ItemId` to the
+nested tender detail path. In fixture mode tender `11111111-1111-4111-8111-000000000011` is published with two
+required documents, `…000000000007` is expired and `…000000000010` is in analysis (no bid form).
 
 ### Fixture vs live Creatio
 
@@ -68,11 +72,12 @@ The legacy URLs (`ScreenName=CANIDEOS_PETCREATE` / `PAMA_ACTIVITIES` / `PAMA_ADH
 
 In live mode the gateway uses direct calls: OAuth token mint/cache, OData reads with structured parameters,
 `RunProcess` for `UsrPetGetOrganizationName` / `UsrPetCreateWithLicence` / `UsrPAMAGetOrganizationName` /
-`UsrPAMACreateAnnualPlanAndActivities` / `UsrPAMACreateAdhocRequest`, an OData read of
-`UsrAnnualPlanActivity` expanded to `UsrParentPlan` for the calendar, an OData read of
-`UsrPublicTenderProcurement` expanded to status/category for the PTP catalogue, and `FileApiService/UploadFile` with
-`Content-Range` for vaccination certificates and annual-plan attachments (`UsrVaccinationRecordFile`,
-`UsrAnnualPlanFile`).
+`UsrPAMACreateAnnualPlanAndActivities` / `UsrPAMACreateAdhocRequest` / `Usr_PTP_CreateTenderResponse` /
+`Usr_PTP_UpdateTenderSubmissionFile`, OData reads of `UsrAnnualPlanActivity` expanded to `UsrParentPlan` for the
+calendar, `UsrPublicTenderProcurement` expanded to status/category plus `UsrTenderSubmissionRequiredFiles` for the
+PTP catalogue and detail, and `FileApiService/UploadFile` with `Content-Range` for vaccination certificates,
+annual-plan attachments and required tender-document files (`UsrVaccinationRecordFile`, `UsrAnnualPlanFile`,
+`UsrTenderSubmissionFile`).
 
 ## Commands
 
@@ -82,8 +87,8 @@ In live mode the gateway uses direct calls: OAuth token mint/cache, OData reads 
 | `pnpm dev` | Vite dev server on 127.0.0.1:5173 |
 | `pnpm dev:hosted` | Guarded hosted workspace preview (`docs/hosted-preview.md`) |
 | `pnpm check` | Type check |
-| `pnpm test` | Unit tests (Canideos + PAMA validation, calendar colours/window, PTP colours/paging, clean URLs + legacy mapping, gateway contract) |
-| `pnpm test:e2e` | Playwright tests for Canideos, PAMA annual plan, ad-hoc request, public calendar and PTP tender catalogue |
+| `pnpm test` | Unit tests (Canideos + PAMA validation, calendar colours/window, PTP colours/paging/bid rules/server validation, clean URLs + legacy mapping, gateway contract) |
+| `pnpm test:e2e` | Playwright tests for Canideos, PAMA annual plan, ad-hoc request, public calendar, PTP tender catalogue and tender detail/bid |
 | `pnpm build` | Build the Cloudflare Worker bundle |
 | `pnpm validate` | `check` + `test` + `build` |
 

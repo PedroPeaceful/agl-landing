@@ -5,7 +5,8 @@ import {
 	DEFAULT_PTP_STATUS_COLOR_CODES,
 	parsePtpColorMap,
 	resolvePtpColor,
-	type PtpColor
+	type PtpColor,
+	type TenderRequiredDocument
 } from '../../ptp-utils.js';
 import {
 	CreatioError,
@@ -18,8 +19,13 @@ import {
 	type LookupItem,
 	type PetCreationResult,
 	type PetRegistrationInput,
+	type TenderDetail,
 	type TenderListItem,
 	type TenderListResult,
+	type TenderRequiredFileLinkInput,
+	type TenderResponseCreationResult,
+	type TenderResponseInput,
+	type TenderSubmissionFileInput,
 	type VaccinationFileInput
 } from './types.js';
 
@@ -58,6 +64,74 @@ const FIXTURE_FORNECEDORES = 'a0b9ba1e-2278-4f2f-bca2-83bdbf5cd750';
 
 export const FIXTURE_TENDER_TOTAL = 11;
 export const FIXTURE_DRAFT_REFERENCE = 'Ref_Num_00012';
+export const FIXTURE_OPEN_TENDER_ID = '11111111-1111-4111-8111-000000000011';
+export const FIXTURE_OPEN_TENDER_REFERENCE = 'Ref_Num_00011';
+export const FIXTURE_EXPIRED_TENDER_ID = '11111111-1111-4111-8111-000000000007';
+export const FIXTURE_NON_PUBLISHED_TENDER_ID = '11111111-1111-4111-8111-000000000010';
+export const FIXTURE_DRAFT_TENDER_ID = '11111111-1111-4111-8111-000000000099';
+export const FIXTURE_REQUIRED_DOCUMENTS: TenderRequiredDocument[] = [
+	{
+		id: 'fixture-required-doc-1',
+		name: 'Cópia CC - frente',
+		description: 'Cópia do Cartão de Cidadão (frente).'
+	},
+	{
+		id: 'fixture-required-doc-2',
+		name: 'Registo Criminal',
+		description: 'Certificado de registo criminal.'
+	}
+];
+
+type FixtureTenderRecord = TenderDetail & {
+	statusName: string;
+	categoryName: string;
+};
+
+function fixtureTenderRecords(): FixtureTenderRecord[] {
+	const statusCycle = [FIXTURE_PUBLICADO, FIXTURE_EM_ANALISE, FIXTURE_ADJUDICADO, FIXTURE_FECHADO];
+	const statusNames: Record<string, string> = {
+		[FIXTURE_PUBLICADO]: 'Publicado',
+		[FIXTURE_EM_ANALISE]: 'Em Análise',
+		[FIXTURE_ADJUDICADO]: 'Adjudicado',
+		[FIXTURE_FECHADO]: 'Fechado'
+	};
+	const categories: Array<{ id: string; name: string }> = [
+		{ id: FIXTURE_CONSTRUCAO, name: 'Construção' },
+		{ id: FIXTURE_TI, name: 'Serviços de TI' },
+		{ id: FIXTURE_FORNECEDORES, name: 'Fornecedores' }
+	];
+	const records: FixtureTenderRecord[] = [];
+	for (let index = 11; index >= 1; index -= 1) {
+		const referenceNumber = `Ref_Num_${String(index).padStart(5, '0')}`;
+		const statusId = statusCycle[(11 - index) % statusCycle.length];
+		const category = categories[(11 - index) % categories.length];
+		const deadline =
+			index === 7
+				? '2026-01-15T10:00:00Z'
+				: new Date(Date.UTC(2027, (index - 1) % 12, 15, 10, 0, 0)).toISOString();
+		const id = `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`;
+		records.push({
+			id,
+			referenceNumber,
+			statusId,
+			statusName: statusNames[statusId],
+			statusColor: 'primary',
+			categoryId: category.id,
+			categoryName: category.name,
+			categoryColor: resolvePtpColor(parsePtpColorMap(DEFAULT_PTP_CATEGORY_COLOR_CODES), category.id),
+			title: `Concurso de Teste ${String(index).padStart(2, '0')}`,
+			description: `Descrição do concurso de teste ${String(index).padStart(2, '0')}`,
+			estimatedBudget: 10000 + index * 1000,
+			deadline,
+			evaluationCriteria: 'Preço e qualidade técnica da proposta.',
+			awardedOrganizationName: '',
+			organizationId: TEST_ORG_GUID,
+			requiredDocuments:
+				index === 11 ? FIXTURE_REQUIRED_DOCUMENTS.map((document) => ({ ...document })) : []
+		});
+	}
+	return records;
+}
 
 export class FixtureCreatioGateway implements CreatioGateway {
 	private readonly statusColors: Record<string, PtpColor>;
@@ -80,6 +154,10 @@ export class FixtureCreatioGateway implements CreatioGateway {
 	readonly adhocSubmissions: AdhocRequestInput[] = [];
 	readonly calendarRequests: Array<{ organizationId: string; startDate: string; endDate: string }> = [];
 	readonly tenderRequests: Array<{ organizationId: string; start: number; pageSize: number }> = [];
+	readonly tenderDetailRequests: Array<{ organizationId: string; tenderId: string }> = [];
+	readonly tenderResponseSubmissions: TenderResponseInput[] = [];
+	readonly tenderSubmissionFileUploads: TenderSubmissionFileInput[] = [];
+	readonly tenderRequiredFileLinks: TenderRequiredFileLinkInput[] = [];
 
 	async getOrganizationName(organizationId: string) {
 		return organizationId.trim().toLowerCase() === TEST_ORG_GUID.toLowerCase() ? TEST_ORG_NAME : null;
@@ -141,40 +219,14 @@ export class FixtureCreatioGateway implements CreatioGateway {
 		this.tenderRequests.push({ organizationId, start, pageSize });
 		if (organizationId.trim().toLowerCase() !== TEST_ORG_GUID.toLowerCase())
 			return { totalCount: 0, items: [] };
-		const statusCycle = [FIXTURE_PUBLICADO, FIXTURE_EM_ANALISE, FIXTURE_ADJUDICADO, FIXTURE_FECHADO];
-		const statusNames: Record<string, string> = {
-			[FIXTURE_PUBLICADO]: 'Publicado',
-			[FIXTURE_EM_ANALISE]: 'Em Análise',
-			[FIXTURE_ADJUDICADO]: 'Adjudicado',
-			[FIXTURE_FECHADO]: 'Fechado'
-		};
-		const categories: Array<{ id: string; name: string }> = [
-			{ id: FIXTURE_CONSTRUCAO, name: 'Construção' },
-			{ id: FIXTURE_TI, name: 'Serviços de TI' },
-			{ id: FIXTURE_FORNECEDORES, name: 'Fornecedores' }
-		];
-		const items: TenderListItem[] = [];
-		for (let index = 11; index >= 1; index -= 1) {
-			const referenceNumber = `Ref_Num_${String(index).padStart(5, '0')}`;
-			const statusId = statusCycle[(11 - index) % statusCycle.length];
-			const category = categories[(11 - index) % categories.length];
-			items.push({
-				id: `fixture-tender-${String(index).padStart(2, '0')}`,
-				referenceNumber,
-				statusId,
-				statusName: statusNames[statusId],
-				statusColor: resolvePtpColor(this.statusColors, statusId),
-				categoryId: category.id,
-				categoryName: category.name,
-				categoryColor: resolvePtpColor(this.categoryColors, category.id),
-				title: `Concurso de Teste ${String(index).padStart(2, '0')}`,
-				description: `Descrição do concurso de teste ${String(index).padStart(2, '0')}`,
-				deadline: new Date(Date.UTC(2027, (index - 1) % 12, 15, 10, 0, 0)).toISOString()
-			});
-		}
+		const records = fixtureTenderRecords().map((record) => ({
+			...record,
+			statusColor: resolvePtpColor(this.statusColors, record.statusId),
+			categoryColor: resolvePtpColor(this.categoryColors, record.categoryId)
+		}));
 		// Draft tender with the highest reference: must always be excluded from the public list.
-		items.push({
-			id: 'fixture-tender-draft',
+		records.push({
+			id: FIXTURE_DRAFT_TENDER_ID,
 			referenceNumber: FIXTURE_DRAFT_REFERENCE,
 			statusId: FIXTURE_DRAFT,
 			statusName: 'Em Preparação',
@@ -184,15 +236,78 @@ export class FixtureCreatioGateway implements CreatioGateway {
 			categoryColor: resolvePtpColor(this.categoryColors, FIXTURE_CONSTRUCAO),
 			title: 'Rascunho que não deve aparecer',
 			description: 'Rascunho interno',
-			deadline: '2027-12-31T10:00:00Z'
+			estimatedBudget: 5000,
+			deadline: '2027-12-31T10:00:00Z',
+			evaluationCriteria: '',
+			awardedOrganizationName: '',
+			organizationId: TEST_ORG_GUID,
+			requiredDocuments: []
 		});
-		const publicItems = items
+		const publicItems: TenderListItem[] = records
 			.filter((item) => item.statusId !== FIXTURE_DRAFT)
-			.sort((a, b) => b.referenceNumber.localeCompare(a.referenceNumber));
+			.sort((a, b) => b.referenceNumber.localeCompare(a.referenceNumber))
+			.map((item) => ({
+				id: item.id,
+				referenceNumber: item.referenceNumber,
+				statusId: item.statusId,
+				statusName: item.statusName,
+				statusColor: item.statusColor,
+				categoryId: item.categoryId,
+				categoryName: item.categoryName,
+				categoryColor: item.categoryColor,
+				title: item.title,
+				description: item.description,
+				deadline: item.deadline
+			}));
 		return {
 			totalCount: publicItems.length,
 			items: publicItems.slice(start, start + pageSize)
 		};
+	}
+
+	async getTenderDetail(organizationId: string, tenderId: string): Promise<TenderDetail | null> {
+		this.tenderDetailRequests.push({ organizationId, tenderId });
+		if (organizationId.trim().toLowerCase() !== TEST_ORG_GUID.toLowerCase()) return null;
+		const record = fixtureTenderRecords().find((item) => item.id === tenderId);
+		if (!record || record.statusId === FIXTURE_DRAFT) return null;
+		return {
+			...record,
+			statusColor: resolvePtpColor(this.statusColors, record.statusId),
+			categoryColor: resolvePtpColor(this.categoryColors, record.categoryId),
+			requiredDocuments: record.requiredDocuments.map((document) => ({ ...document }))
+		};
+	}
+
+	async createTenderResponse(input: TenderResponseInput): Promise<TenderResponseCreationResult> {
+		if (
+			!input.organizationId ||
+			!input.tenderId ||
+			!input.companyName ||
+			!input.companyVat ||
+			!input.contactName ||
+			!input.contactEmail ||
+			!input.technicalProposal ||
+			!Number.isFinite(input.bidPrice) ||
+			input.bidPrice <= 0
+		)
+			throw new CreatioError('Invalid tender response payload', 'fixture_validation');
+		this.tenderResponseSubmissions.push({ ...input });
+		return {
+			createdResponseId: `fixture-tender-response-${this.tenderResponseSubmissions.length}`
+		};
+	}
+
+	async uploadTenderSubmissionFile(input: TenderSubmissionFileInput) {
+		if (!input.responseId || !input.filename || input.bytes.length === 0)
+			throw new CreatioError('Invalid tender submission file payload', 'fixture_upload');
+		this.tenderSubmissionFileUploads.push({ ...input });
+		return { fileId: `fixture-tender-file-${this.tenderSubmissionFileUploads.length}` };
+	}
+
+	async linkTenderSubmissionRequiredFile(input: TenderRequiredFileLinkInput) {
+		if (!input.requiredDocumentId || !input.fileId)
+			throw new CreatioError('Invalid tender required file link payload', 'fixture_validation');
+		this.tenderRequiredFileLinks.push({ ...input });
 	}
 
 	async listCalendarActivities(

@@ -15,8 +15,13 @@ export type {
 	LookupItem,
 	PetCreationResult,
 	PetRegistrationInput,
+	TenderDetail,
 	TenderListItem,
 	TenderListResult,
+	TenderRequiredFileLinkInput,
+	TenderResponseCreationResult,
+	TenderResponseInput,
+	TenderSubmissionFileInput,
 	UploadedPhoto,
 	VaccinationFileInput
 } from './types.js';

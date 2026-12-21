@@ -1,5 +1,5 @@
 import type { CalendarActivity } from '../../calendar-utils.js';
-import type { PtpColor } from '../../ptp-utils.js';
+import type { PtpColor, TenderRequiredDocument } from '../../ptp-utils.js';
 
 export type LookupItem = { id: string; name: string };
 
@@ -115,6 +115,52 @@ export type TenderListResult = {
 	items: TenderListItem[];
 };
 
+export type TenderDetail = {
+	id: string;
+	referenceNumber: string;
+	title: string;
+	description: string;
+	estimatedBudget: number;
+	deadline: string;
+	evaluationCriteria: string;
+	awardedOrganizationName: string;
+	statusId: string;
+	statusName: string;
+	statusColor: PtpColor;
+	categoryId: string;
+	categoryName: string;
+	categoryColor: PtpColor;
+	organizationId: string;
+	requiredDocuments: TenderRequiredDocument[];
+};
+
+export type TenderResponseInput = {
+	organizationId: string;
+	tenderId: string;
+	companyName: string;
+	companyVat: string;
+	contactName: string;
+	contactEmail: string;
+	bidPrice: number;
+	technicalProposal: string;
+};
+
+export type TenderResponseCreationResult = {
+	createdResponseId: string;
+};
+
+export type TenderSubmissionFileInput = {
+	responseId: string;
+	filename: string;
+	mimeType: string;
+	bytes: Uint8Array;
+};
+
+export type TenderRequiredFileLinkInput = {
+	requiredDocumentId: string;
+	fileId: string;
+};
+
 export interface CreatioGateway {
 	getOrganizationName(organizationId: string): Promise<string | null>;
 	getPamaOrganizationName(organizationId: string): Promise<string | null>;
@@ -132,6 +178,10 @@ export interface CreatioGateway {
 		endDate: string
 	): Promise<CalendarActivity[]>;
 	listTenders(organizationId: string, start: number, pageSize?: number): Promise<TenderListResult>;
+	getTenderDetail(organizationId: string, tenderId: string): Promise<TenderDetail | null>;
+	createTenderResponse(input: TenderResponseInput): Promise<TenderResponseCreationResult>;
+	uploadTenderSubmissionFile(input: TenderSubmissionFileInput): Promise<{ fileId: string }>;
+	linkTenderSubmissionRequiredFile(input: TenderRequiredFileLinkInput): Promise<void>;
 }
 
 export class CreatioError extends Error {

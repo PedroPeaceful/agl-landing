@@ -14,14 +14,16 @@ export async function verifyTurnstile(options: {
 	token: string;
 	remoteIp?: string | null;
 	fetchImpl?: FetchLike;
+	action?: string;
 }): Promise<TurnstileResult> {
 	const { config, token } = options;
+	const action = options.action ?? 'AGL-Canideos-Pet';
 	if (config.turnstileBypass) {
-		logEvent('turnstile.bypass', { action: 'AGL-Canideos-Pet' });
+		logEvent('turnstile.bypass', { action });
 		return { ok: true, bypassed: true };
 	}
 	if (!config.turnstileSecretKey || !config.turnstileSiteKey) {
-		logError('turnstile.configuration_error', { action: 'AGL-Canideos-Pet' });
+		logError('turnstile.configuration_error', { action });
 		return { ok: false, bypassed: false, error: 'config' };
 	}
 	if (!token) return { ok: false, bypassed: false, error: 'missing-token' };
