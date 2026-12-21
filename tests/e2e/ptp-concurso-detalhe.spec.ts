@@ -5,6 +5,7 @@ const TEST_EMAIL = 'pedro.isidoro@peaceful-evolution.com';
 const OPEN_TENDER_ID = '11111111-1111-4111-8111-000000000011';
 const EXPIRED_TENDER_ID = '11111111-1111-4111-8111-000000000007';
 const NON_PUBLISHED_TENDER_ID = '11111111-1111-4111-8111-000000000010';
+const TEN_DOC_TENDER_ID = '11111111-1111-4111-8111-000000000003';
 
 function detailPath(tenderId: string) {
 	return `/concursos-publicos/${GUID}/concursos/${tenderId}`;
@@ -82,6 +83,35 @@ test('PTP tender detail: hero, documents, Portuguese validation and bid submissi
 		'A proposta para o concurso Ref_Num_00011 foi submetida com sucesso.'
 	);
 	await expect(page.locator('#companyName')).toHaveCount(0);
+});
+
+test('PTP tender detail: a 10-file bid is sent file by file (R-20)', async ({ page }) => {
+	await page.goto(detailPath(TEN_DOC_TENDER_ID));
+	await page.waitForSelector('html[data-landing-hydrated="true"]');
+	await expect(page.getByRole('heading', { name: 'Concurso de Teste 03' })).toBeVisible();
+	await expect(page.locator('.ptp-doc-item')).toHaveCount(10);
+	await page.getByRole('button', { name: 'Submeter Proposta' }).click();
+	await page.locator('#companyName').fill('Empresa de Teste Lda');
+	await page.locator('#companyVat').fill('509442013');
+	await page.locator('#contactName').fill('Pedro Isidoro');
+	await page.locator('#contactEmail').fill(TEST_EMAIL);
+	await page.locator('#bidPrice').fill('2500');
+	await page.locator('#technicalProposal').fill('Proposta técnica com dez documentos obrigatórios.');
+	const inputs = page.locator('input[type="file"]');
+	await expect(inputs).toHaveCount(10);
+	for (let index = 0; index < 10; index += 1) {
+		await inputs.nth(index).setInputFiles({
+			name: `anexo-${index + 1}.pdf`,
+			mimeType: 'application/pdf',
+			buffer: Buffer.from(`%PDF-1.4 anexo ${index + 1}`)
+		});
+	}
+	await expect(page.locator('.ptp-upload__filename')).toHaveCount(10);
+	await page.getByRole('button', { name: 'Finalizar e Submeter' }).click();
+	await expect(page.locator('.ptp-success-panel')).toBeVisible();
+	await expect(page.locator('.ptp-success-panel')).toContainText(
+		'A proposta para o concurso Ref_Num_00003 foi submetida com sucesso.'
+	);
 });
 
 test('PTP tender detail: bid form is absent for expired and non-published tenders and direct POST is rejected', async ({

@@ -69,6 +69,7 @@ export const FIXTURE_OPEN_TENDER_REFERENCE = 'Ref_Num_00011';
 export const FIXTURE_EXPIRED_TENDER_ID = '11111111-1111-4111-8111-000000000007';
 export const FIXTURE_NON_PUBLISHED_TENDER_ID = '11111111-1111-4111-8111-000000000010';
 export const FIXTURE_DRAFT_TENDER_ID = '11111111-1111-4111-8111-000000000099';
+export const FIXTURE_TEN_DOC_TENDER_ID = '11111111-1111-4111-8111-000000000003';
 export const FIXTURE_REQUIRED_DOCUMENTS: TenderRequiredDocument[] = [
 	{
 		id: 'fixture-required-doc-1',
@@ -81,6 +82,14 @@ export const FIXTURE_REQUIRED_DOCUMENTS: TenderRequiredDocument[] = [
 		description: 'Certificado de registo criminal.'
 	}
 ];
+export const FIXTURE_TEN_REQUIRED_DOCUMENTS: TenderRequiredDocument[] = Array.from(
+	{ length: 10 },
+	(_, index) => ({
+		id: `fixture-ten-doc-${index + 1}`,
+		name: `Documento obrigatório ${index + 1}`,
+		description: `Anexo obrigatório ${index + 1} para o concurso de teste.`
+	})
+);
 
 type FixtureTenderRecord = TenderDetail & {
 	statusName: string;
@@ -127,7 +136,11 @@ function fixtureTenderRecords(): FixtureTenderRecord[] {
 			awardedOrganizationName: '',
 			organizationId: TEST_ORG_GUID,
 			requiredDocuments:
-				index === 11 ? FIXTURE_REQUIRED_DOCUMENTS.map((document) => ({ ...document })) : []
+				index === 11
+					? FIXTURE_REQUIRED_DOCUMENTS.map((document) => ({ ...document }))
+					: index === 3
+						? FIXTURE_TEN_REQUIRED_DOCUMENTS.map((document) => ({ ...document }))
+						: []
 		});
 	}
 	return records;

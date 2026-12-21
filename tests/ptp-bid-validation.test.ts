@@ -114,6 +114,34 @@ describe('PTP server-side bid validation', () => {
 		});
 	});
 
+	it('validates a 10-document checklist and reads all ten files', async () => {
+		const tenDocs: TenderRequiredDocument[] = Array.from({ length: 10 }, (_, index) => ({
+			id: `doc-${index + 1}`,
+			name: `Documento ${index + 1}`,
+			description: ''
+		}));
+		const files: Record<string, File> = {};
+		for (let index = 0; index < 10; index += 1) {
+			files[`document-doc-${index + 1}`] = new File([`%PDF-${index + 1}`], `doc-${index + 1}.pdf`, {
+				type: 'application/pdf'
+			});
+		}
+		const result = await validateTenderBidSubmission(buildForm(validFields, files), tenDocs);
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		expect(result.data.files).toHaveLength(10);
+		expect(result.data.files.map((entry) => entry.filename)).toEqual(
+			Array.from({ length: 10 }, (_, index) => `doc-${index + 1}.pdf`)
+		);
+		const oneMissing = await validateTenderBidSubmission(
+			buildForm(validFields, { ...files, 'document-doc-10': null }),
+			tenDocs
+		);
+		expect(oneMissing.ok).toBe(false);
+		if (!oneMissing.ok)
+			expect(oneMissing.errors.files).toBe('Por favor, anexe os documentos necessários.');
+	});
+
 	it('accepts a bid with no required documents and ignores extra files', async () => {
 		const result = await validateTenderBidSubmission(buildForm(validFields), []);
 		expect(result.ok).toBe(true);

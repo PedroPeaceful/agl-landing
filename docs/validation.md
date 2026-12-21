@@ -38,10 +38,16 @@ Validated manually against Dev Creatio using `pedro.isidoro@peaceful-evolution.c
   Ref_Num_00055 foi submetida com sucesso.” OData `UsrTenderSubmission` confirmed record
   `859261dc-25bd-44b8-9a71-9b43e5b45651` (created 2026-12-21T13:31:06Z) with company “Empresa de Teste Lda”, VAT
   `509442013`, contact “Pedro Isidoro”, test e-mail, price `1234.56` and the submitted technical proposal.
-  That open live tender has **no required documents**; the attachment upload/link path is covered by the fixture
-  e2e test with two files and by live-gateway contract tests, not yet exercised live against Dev.
+  That open live tender has **no required documents**; the full attachment upload/link path is covered by the
+  fixture e2e tests with two files and with a 10-file bid (R-20), and by live-gateway contract tests.
+  Live upload was additionally verified against Dev: a PDF uploaded to test response `859261dc-…` with file id
+  `f98cecad-c1a9-400b-bacd-b109d3d06986` produced `UsrTenderSubmissionFile` record `f98cecad-…` (same id) with
+  `UsrTenderSubmissionId = 859261dc-…`; `UsrTenderSubmissionRequiredFileId` is zero because the tender has no
+  required documents, so the link process (`Usr_PTP_UpdateTenderSubmissionFile`) is exercised only in fixture e2e
+  and unit contract tests, not against live Dev.
   The earlier deployed-page submission (`16ee97ce-0db0-4aa3-b214-6a96876bd85b`) was also created with the same
-  test e-mail for comparison.
+  test e-mail for comparison. Live test data created in Dev: two bid responses with the testing e-mail plus one
+  test attachment `teste-anexo-cloudflare.pdf` on response `859261dc-…`.
 - PTP date/money presentation: live detail formats deadlines in pt-PT / Europe/Lisbon (e.g. `14/04/2027 13:00`
   for `2027-04-14T12:00:00Z`; old page printed raw UTC `12:00`) and budgets in pt-PT (`185 000,00 €`; old page
   `185,000.00 €`), per ADR-11.
