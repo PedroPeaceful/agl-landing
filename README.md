@@ -95,6 +95,10 @@ annual-plan attachments and required tender-document files (`UsrVaccinationRecor
 ## Notes
 
 - No database, no R2 bucket, no outbox: writes go directly to Creatio; failures redirect to `/erro`.
+- The shared Creatio error page (`/erro`) uses the common header band + card layout, generic Portuguese copy
+  (“Ocorreu um erro. Por favor, tente novamente mais tarde.”), a validated UUID failure reference (`Referência: …`),
+  a safe same-origin “Tentar novamente” link (falling back to browser back) and no form, stack trace, internal
+  detail or Creatio call. The error page makes no Creatio call; the reference matches the structured server log.
 - Public URLs are clean static paths; the organisation GUID is resolved against Creatio on each request.
 - All validation messages are Portuguese (as requested on the Canideos review), including PAMA annual plan
   and ad-hoc rules; section heading icons use the same dark aligned treatment as Canideos.

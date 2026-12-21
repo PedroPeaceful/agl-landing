@@ -5,8 +5,4 @@
 	let { data }: PageProps = $props();
 </script>
 
-<svelte:head>
-	<title>Ocorreu um erro — Registo de Animal</title>
-</svelte:head>
-
-<ErrorPage reference={data.reference} />
+<ErrorPage reference={data.reference} retryHref={data.retryHref} />

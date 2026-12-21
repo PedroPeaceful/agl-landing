@@ -60,3 +60,5 @@ Turnstile verification without bypass remains untested locally.
   upload validation shared client/server.
 - `ptp-bid-validation.ts` — server-side PTP bid validation (fresh required-document checklist, files, bytes, MIME
   type, 5 MB limit).
+- `error-page.ts` / `../components/ErrorPage.svelte` — shared Creatio error page: UUID reference validation,
+  safe same-origin retry path from the Referer header, generic Portuguese message, no Creatio call on `/erro`.

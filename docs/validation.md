@@ -1,4 +1,4 @@
-# Validation — Landing Pages (Canideos + PAMA + PTP)
+# Validation — Landing Pages (Canideos + PAMA + PTP + error page)
 
 | Check | Command | What it covers |
 | --- | --- | --- |
@@ -51,6 +51,12 @@ Validated manually against Dev Creatio using `pedro.isidoro@peaceful-evolution.c
 - PTP date/money presentation: live detail formats deadlines in pt-PT / Europe/Lisbon (e.g. `14/04/2027 13:00`
   for `2027-04-14T12:00:00Z`; old page printed raw UTC `12:00`) and budgets in pt-PT (`185 000,00 €`; old page
   `185,000.00 €`), per ADR-11.
+- Shared Creatio error page: live Dev check with an unknown organisation GUID redirected to
+  `/erro?ref=e671e106-0026-4c9f-a8a0-76634443f6b4`; the page rendered “Ocorreu um erro”, the generic message,
+  the UUID reference, the support hint and “Tentar novamente”, with no stack trace or internal detail. Direct
+  `/erro` renders without a reference; malformed `?ref=bad-value` is ignored (no reference or hint); a PTP invalid
+  tender id redirected to `/erro?ref=5c0deb4a-be44-4695-9c35-2e5a6aa1a332`; mobile retry button fills the card width
+  (324px). The error page makes no Creatio call; `/erro` load only parses the reference and Referer header.
 - Real Turnstile verification without bypass remains untested; local runs use `TURNSTILE_BYPASS=true`.
 - Real e-mail delivery/acknowledgement remains Creatio-side and untested here.
 - Note on Dev data: submitting from a live preview creates real records in Dev Creatio.

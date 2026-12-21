@@ -2791,3 +2791,105 @@ select.form-control {
 		width: 100%;
 	}
 }
+
+/* Shared Creatio error page */
+.erro-screen {
+	min-height: 100vh;
+	background: #ffffff;
+}
+
+.erro-card {
+	width: 100%;
+	max-width: 760px;
+	margin: 0 auto;
+	padding: 3rem;
+}
+
+.erro-screen .error-panel {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	max-width: 620px;
+	margin: 0 auto;
+	padding: 0.5rem 0;
+	text-align: center;
+}
+
+.erro-screen .error-icon-box {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 70px;
+	height: 70px;
+	margin: 0 auto 1.5rem;
+	background: #fee2e2;
+	border-radius: 50%;
+}
+
+.erro-screen .error-icon {
+	color: #dc2626;
+	flex: 0 0 auto;
+}
+
+.erro-screen .error-message {
+	margin: 0 0 1.25rem;
+	color: #475569;
+	font-size: 1.05rem;
+	font-weight: 500;
+	line-height: 1.6;
+}
+
+.erro-screen .error-reference {
+	display: block;
+	margin: 0 0 0.5rem;
+	color: #64748b;
+	font-size: 0.82rem;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+.erro-screen .error-reference code {
+	display: inline-block;
+	margin-left: 4px;
+	padding: 3px 8px;
+	background: #f8fafc;
+	border: 1px solid #e2e8f0;
+	border-radius: 8px;
+	color: #0f172a;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.85em;
+	letter-spacing: 0.01em;
+}
+
+.erro-screen .error-hint {
+	margin: 0 0 1.5rem;
+	color: #94a3b8;
+	font-size: 0.8rem;
+	line-height: 1.5;
+}
+
+.erro-screen .error-retry {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 220px;
+	height: 44px;
+	padding: 0 24px;
+	text-decoration: none;
+}
+
+.erro-screen .error-retry:focus-visible {
+	outline: 2px solid #10b981;
+	outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+	.erro-card {
+		padding: 1.5rem 1rem;
+	}
+
+	.erro-screen .error-retry {
+		width: 100%;
+		min-width: 0;
+	}
+}
