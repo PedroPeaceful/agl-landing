@@ -165,6 +165,20 @@ describe('calendar window and helpers', () => {
 		).toThrow();
 	});
 
+	it('strips dashboard-style quotes around configured GUIDs before validation', () => {
+		const quoted = readConfig({
+			CREATIO_MODE: 'fixture',
+			PAMA_ACCEPTED_STATUS_GUID: '"9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3"',
+			PTP_DRAFT_STATUS_GUID: "'7e64ae73-ce3e-4024-a74e-82bcc1bad04b'",
+			PTP_PUBLISHED_STATUS_GUID: '"65f01e85-69cb-43be-84c6-11016615cc83"'
+		});
+		expect(quoted.pamaAcceptedStatusGuids).toEqual([
+			'9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3'
+		]);
+		expect(quoted.ptpDraftStatusGuid).toBe('7e64ae73-ce3e-4024-a74e-82bcc1bad04b');
+		expect(quoted.ptpPublishedStatusGuid).toBe('65f01e85-69cb-43be-84c6-11016615cc83');
+	});
+
 	it('labels the association filter as a plain placeholder or as a count', () => {
 		expect(associationFilterLabel(0)).toBe('Todas as Associações');
 		expect(associationFilterLabel(5)).toBe('Todas (5)');

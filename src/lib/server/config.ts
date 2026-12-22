@@ -48,6 +48,26 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 const clean = (value: string | undefined) => (value ?? '').trim();
 
+/**
+ * GUID env vars are sometimes stored with surrounding JSON-style quotes in dashboards or
+ * .dev.vars. Strip matching single/double quotes so OData receives a bare GUID literal
+ * (quoting a GUID in an OData filter is a syntax error).
+ */
+function cleanGuid(value: string | undefined) {
+	let result = clean(value);
+	let previous = '';
+	while (result !== previous) {
+		previous = result;
+		if (
+			result.length >= 2 &&
+			((result.startsWith('"') && result.endsWith('"')) ||
+				(result.startsWith("'") && result.endsWith("'")))
+		)
+			result = result.slice(1, -1).trim();
+	}
+	return result;
+}
+
 function httpUrl(value: string, name: string) {
 	let url: URL;
 	try {
@@ -68,7 +88,7 @@ export function readConfig(env: RuntimeEnv, development = false): Config {
 	// plan statuses (e.g. "Revisto" while work is still being reviewed).
 	const statusGuids = clean(env.PAMA_ACCEPTED_STATUS_GUID)
 		.split(',')
-		.map((value) => value.trim())
+		.map((value) => cleanGuid(value))
 		.filter((value) => value !== '');
 	const acceptedStatusGuids =
 		statusGuids.length > 0 ? statusGuids : [DEFAULT_PAMA_ACCEPTED_STATUS_GUID];
@@ -85,9 +105,9 @@ export function readConfig(env: RuntimeEnv, development = false): Config {
 		turnstileBypass: clean(env.TURNSTILE_BYPASS).toLowerCase() === 'true',
 		pamaAcceptedStatusGuid: acceptedStatusGuids[0],
 		pamaAcceptedStatusGuids: acceptedStatusGuids,
-		ptpDraftStatusGuid: clean(env.PTP_DRAFT_STATUS_GUID) || DEFAULT_PTP_DRAFT_STATUS_GUID,
+		ptpDraftStatusGuid: cleanGuid(env.PTP_DRAFT_STATUS_GUID) || DEFAULT_PTP_DRAFT_STATUS_GUID,
 		ptpPublishedStatusGuid:
-			clean(env.PTP_PUBLISHED_STATUS_GUID) || DEFAULT_PTP_PUBLISHED_STATUS_GUID,
+			cleanGuid(env.PTP_PUBLISHED_STATUS_GUID) || DEFAULT_PTP_PUBLISHED_STATUS_GUID,
 		ptpStatusColors: parsePtpColorMap(
 			clean(env.PTP_STATUS_COLOR_CODES) || DEFAULT_PTP_STATUS_COLOR_CODES
 		),

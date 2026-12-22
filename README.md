@@ -65,7 +65,7 @@ required documents, `…000000000007` is expired and `…000000000010` is in ana
 | `CREATIO_CLIENT_ID`, `CREATIO_CLIENT_SECRET` | Creatio OAuth client-credentials pair (live) |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile keys when not bypassed |
 | `TURNSTILE_BYPASS` | Local-only backdoor; default `false`, `.dev.vars` sets `true` for fixture dev |
-| `PAMA_ACCEPTED_STATUS_GUID` | The only plan statuses the public calendar publishes, as one GUID or a comma-separated list. Drives both the activity query and the association dropdown (plan default `8e2962c8-a919-46cf-a7fd-0c29c5e531c7` = "Aprovado"; Dev tenant uses `9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3` = "Revisto") |
+| `PAMA_ACCEPTED_STATUS_GUID` | The only plan statuses the public calendar publishes, as one GUID or a comma-separated list. Drives both the activity query and the association dropdown. `wrangler.jsonc` currently sets the Dev tenant's accepted status `9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3` = "Revisto"; a production Creatio environment using "Aprovado" sets `8e2962c8-a919-46cf-a7fd-0c29c5e531c7` (or its approved list). Quoted env values are stripped before validation; GUIDs are sent unquoted to OData. |
 | `PTP_DRAFT_STATUS_GUID` | Tender status excluded from the public catalogue (default `7e64ae73-ce3e-4024-a74e-82bcc1bad04b` = "Em Preparação") |
 | `PTP_PUBLISHED_STATUS_GUID` | Published tender status used by the detail/bid guard (`65f01e85-69cb-43be-84c6-11016615cc83`) |
 | `PTP_STATUS_COLOR_CODES` / `PTP_CATEGORY_COLOR_CODES` | `guid:colourName;` badge colour maps from the OutSystems site properties (defaults match Dev) |
