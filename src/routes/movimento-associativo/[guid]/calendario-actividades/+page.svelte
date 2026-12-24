@@ -13,13 +13,14 @@
 		generateAssociationColors,
 		isSameCalendarDate,
 		monthWindow,
+		type AssociationOption,
 		type CalendarActivity
 	} from '#lib/calendar-utils.js';
 
 	let { data }: PageProps = $props();
 
 	let activities = $state<CalendarActivity[]>(untrack(() => data.activities ?? []));
-	let selectedPlanIds = $state<string[]>([]);
+	let selectedAssociations = $state<string[]>([]);
 	let selectedActivity = $state<CalendarActivity | null>(null);
 	let calendarEl = $state<HTMLDivElement | undefined>();
 	let calendarReady = $state(false);
@@ -31,8 +32,7 @@
 	let loadedMonth = $state(untrack(() => data.initialMonth));
 	let requestSeq = 0;
 
-	// The month grid also fetches the neighbouring days, so the dropdown stays scoped to the
-	// displayed month: only plans in a published status, with activities in that month.
+	// Options follow the displayed month and are grouped by association (one entry per name).
 	const monthActivities = $derived(
 		activities.filter((activity) => activityInMonth(activity, loadedYear, loadedMonth))
 	);
@@ -40,7 +40,7 @@
 		buildAssociations(monthActivities, data.publishedStatusGuids)
 	);
 	const visibleActivities = $derived(
-		filterActivitiesByAssociations(activities, selectedPlanIds)
+		filterActivitiesByAssociations(activities, selectedAssociations)
 	);
 	const calendarEvents = $derived(
 		visibleActivities.map((activity) => {
@@ -77,8 +77,6 @@
 			activities = next;
 			loadedYear = year;
 			loadedMonth = monthIndex;
-			const available = new Set(next.map((activity) => activity.planId));
-			selectedPlanIds = selectedPlanIds.filter((id) => available.has(id));
 			selectedActivity = null;
 		} catch {
 			if (seq === requestSeq) loadError = true;
@@ -189,8 +187,8 @@
 			<div class="calendar-filter">
 				<AssociationFilter
 					options={associations}
-					selectedIds={selectedPlanIds}
-					onChange={(ids) => (selectedPlanIds = ids)}
+					selectedIds={selectedAssociations}
+					onChange={(names) => (selectedAssociations = names)}
 					disabled={loading}
 				/>
 			</div>

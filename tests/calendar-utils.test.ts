@@ -81,7 +81,7 @@ describe('calendar window and helpers', () => {
 		expect(isSameCalendarDate('2026-12-12T17:00:00Z', '2026-12-13T22:00:00Z')).toBe(false);
 	});
 
-	it('builds distinct association options and filters activities by selected plan ids', () => {
+	it('builds one option per association and filters activities by association name', () => {
 		const reviewed = '9fbbf2a6-b082-4c2a-b11f-a0e97a9688a3';
 		const other = '8e2962c8-a919-46cf-a7fd-0c29c5e531c7';
 		const activities: CalendarActivity[] = [
@@ -119,16 +119,18 @@ describe('calendar window and helpers', () => {
 				planStatusId: other
 			}
 		];
-		// Only plans in the reviewed status reach the dropdown.
+		// Only plans in the reviewed status reach the dropdown, and a repeated association
+		// collapses into a single option that keeps every plan id behind it.
 		expect(buildAssociations(activities, [reviewed])).toEqual([
-			{ planId: 'p1', associationName: 'Associação Recreativa de São João (teste)' }
+			{ associationName: 'Associação Recreativa de São João (teste)', planIds: ['p1'] }
 		]);
 		expect(buildAssociations(activities, [])).toHaveLength(2);
 		expect(filterActivitiesByAssociations(activities, [])).toHaveLength(3);
-		expect(filterActivitiesByAssociations(activities, ['p1']).map((item) => item.id)).toEqual([
-			'a1',
-			'a2'
-		]);
+		expect(
+			filterActivitiesByAssociations(activities, [
+				'Associação Recreativa de São João (teste)'
+			]).map((item) => item.id)
+		).toEqual(['a1', 'a2']);
 	});
 
 	it('defaults and overrides the PAMA accepted status GUID in config', () => {

@@ -11,7 +11,11 @@ export type CalendarActivity = {
 	planStatusId: string;
 };
 
-export type AssociationOption = { planId: string; associationName: string };
+export type AssociationOption = {
+	associationName: string;
+	/** Every plan of that association contributing activities, so filtering catches them all. */
+	planIds: string[];
+};
 
 const ASSOCIATION_FILTER_LABELS = {
 	'pt-PT': { empty: 'Todas as Associações', all: (count: number) => `Todas (${count})` },
@@ -194,25 +198,31 @@ export function buildAssociations(
 	const published = new Set(
 		(publishedStatusIds ?? []).map((value) => (value ?? '').trim().toLowerCase()).filter(Boolean)
 	);
-	const seen = new Map<string, string>();
+	const grouped = new Map<string, Set<string>>();
 	for (const activity of activities) {
 		if (published.size > 0 && !published.has((activity.planStatusId ?? '').trim().toLowerCase()))
 			continue;
-		const key = activity.planId || activity.associationName;
-		if (!seen.has(key)) seen.set(key, activity.associationName);
+		const name = activity.associationName;
+		if (!name) continue;
+		let plans = grouped.get(name);
+		if (!plans) {
+			plans = new Set<string>();
+			grouped.set(name, plans);
+		}
+		if (activity.planId) plans.add(activity.planId);
 	}
-	return [...seen.entries()]
-		.map(([planId, associationName]) => ({ planId, associationName }))
+	return [...grouped.entries()]
+		.map(([associationName, plans]) => ({ associationName, planIds: [...plans] }))
 		.sort((a, b) => a.associationName.localeCompare(b.associationName, 'pt-PT'));
 }
 
 export function filterActivitiesByAssociations(
 	activities: CalendarActivity[],
-	selectedPlanIds: string[]
+	selectedAssociations: string[]
 ) {
-	if (selectedPlanIds.length === 0) return activities;
-	const selected = new Set(selectedPlanIds);
-	return activities.filter((activity) => selected.has(activity.planId));
+	if (selectedAssociations.length === 0) return activities;
+	const selected = new Set(selectedAssociations);
+	return activities.filter((activity) => selected.has(activity.associationName));
 }
 
 const dateFormatter = new Intl.DateTimeFormat('pt-PT', {

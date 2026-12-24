@@ -23,7 +23,7 @@
 	let query = $state('');
 
 	const selectedOptions = $derived(
-		options.filter((option) => selectedIds.includes(option.planId))
+		options.filter((option) => selectedIds.includes(option.associationName))
 	);
 
 	// One association may own several plans; the label counts associations, not plans.
@@ -56,14 +56,14 @@
 		open = false;
 	}
 
-	function toggle(planId: string) {
-		if (selectedIds.includes(planId))
-			onChange(selectedIds.filter((id) => id !== planId));
-		else onChange([...selectedIds, planId]);
+	function toggle(associationName: string) {
+		if (selectedIds.includes(associationName))
+			onChange(selectedIds.filter((name) => name !== associationName));
+		else onChange([...selectedIds, associationName]);
 	}
 
-	function removeOption(planId: string) {
-		onChange(selectedIds.filter((id) => id !== planId));
+	function removeOption(associationName: string) {
+		onChange(selectedIds.filter((name) => name !== associationName));
 	}
 
 	function onTriggerKeydown(event: KeyboardEvent) {
@@ -111,7 +111,7 @@
 			{#if selectedOptions.length === 0}
 				<span class="assoc-placeholder">{allLabel}</span>
 			{:else}
-				{#each selectedOptions as option (option.planId)}
+				{#each selectedOptions as option (option.associationName)}
 					<span class="assoc-chip">
 						{option.associationName}
 						<button
@@ -120,7 +120,7 @@
 							aria-label={`Remover ${option.associationName}`}
 							onclick={(event) => {
 								event.stopPropagation();
-								removeOption(option.planId);
+								removeOption(option.associationName);
 							}}
 						>
 							<X size={12} aria-hidden="true" />
@@ -158,14 +158,14 @@
 				{#if filteredOptions.length === 0}
 					<li class="assoc-empty">Sem associações</li>
 				{/if}
-				{#each filteredOptions as option (option.planId)}
-					{@const selected = selectedIds.includes(option.planId)}
+				{#each filteredOptions as option (option.associationName)}
+					{@const selected = selectedIds.includes(option.associationName)}
 					<li role="option" aria-selected={selected}>
 						<button
 							type="button"
 							class="assoc-option"
 							class:is-selected={selected}
-							onclick={() => toggle(option.planId)}
+							onclick={() => toggle(option.associationName)}
 						>
 							<span class="assoc-check" aria-hidden="true">
 								{#if selected}<Check size={14} />{/if}

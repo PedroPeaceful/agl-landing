@@ -24,6 +24,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	const { year, monthIndex } = currentMonthInLisbon();
 	const { startDate, endDate } = monthWindow(year, monthIndex);
+	const publishedStatusGuids = locals.config.pamaAcceptedStatusGuids;
 	let activities: Awaited<ReturnType<typeof locals.creatio.listCalendarActivities>>;
 	try {
 		activities = await locals.creatio.listCalendarActivities(guid, startDate, endDate);
@@ -37,6 +38,6 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		initialYear: year,
 		initialMonth: monthIndex,
 		activities,
-		publishedStatusGuids: locals.config.pamaAcceptedStatusGuids
+		publishedStatusGuids
 	};
 };
